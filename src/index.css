@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------
+   Charte graphique 3D Weapons
+   --------------------------------------------------------------- */
+@theme {
+  /* Typographie */
+  --font-serif: "Bodoni Moda", serif;
+  --font-sans: "Inter", sans-serif;
+
+  /* Palette */
+  --color-paper: #ffffff;
+  --color-ink: #0a0a0a;
+  --color-ink-soft: #141414;
+  --color-accent: #f97316;
+  --color-accent-dark: #ea580c;
+}
+
+/* ---------------------------------------------------------------
+   Styles de base
+   --------------------------------------------------------------- */
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background-color: #ffffff;
+    color: #0a0a0a;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-serif);
+    color: #0a0a0a;
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: #0a0a0a;
+  }
+}

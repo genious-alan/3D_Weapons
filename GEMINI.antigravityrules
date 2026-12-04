@@ -1,0 +1,5 @@
+# Contexte & Règles — Projet 3D Weapons
+- Stack : React, TypeScript strict, Tailwind CSS, @react-three/fiber, @react-three/drei, Lucide React.
+- Charte graphique : Fond blanc (#FFFFFF), textes et bordures fines 1px en noir (#0A0A0A / #141414), accents et boutons principaux en orange (#F97316 / #EA580C).
+- Typographie : Titres en 'Bodoni Moda' (serif), corps et tableaux en 'Inter' (sans-serif).
+- Contraintes : Composants modulaires, typage strict sans `any`, commentaires et interface en français. Ne modifie que les fichiers nécessaires à la tâche demandée.
