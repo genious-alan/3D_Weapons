@@ -50,6 +50,8 @@ export interface Weapon {
   description: string;
   /** URL du modèle 3D (.glb). Absente : géométrie de substitution. */
   modelUrl?: string;
+  /** Indique si l'arme est affichée dans le catalogue public (true par défaut). */
+  visible?: boolean;
   /** Pièces dans l'ordre de démontage (étape 1 → n). */
   pieces: WeaponPart[];
 }

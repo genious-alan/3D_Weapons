@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   ArrowUp,
   Box,
+  Eye,
+  EyeOff,
   FileBox,
   Pencil,
   Plus,
@@ -105,6 +107,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
   const [statut, setStatut] = useState<WeaponStatus>('Disponible');
   const [prixBase, setPrixBase] = useState('');
   const [description, setDescription] = useState('');
+  const [visibleCatalogue, setVisibleCatalogue] = useState(true);
 
   /* ---------------- Fichier 3D (.glb) ---------------- */
   const [nomFichierGlb, setNomFichierGlb] = useState<string | null>(null);
@@ -129,6 +132,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
     setStatut('Disponible');
     setPrixBase('');
     setDescription('');
+    setVisibleCatalogue(true);
     setModelUrl(undefined);
     setNomFichierGlb(null);
     setFichierGlbEnAttente(null);
@@ -159,6 +163,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
     setStatut(weapon.statut);
     setPrixBase(String(weapon.prixBase));
     setDescription(weapon.description);
+    setVisibleCatalogue(weapon.visible !== false);
     setModelUrl(weapon.modelUrl);
     setNomFichierGlb(weapon.modelUrl ? 'Modèle .glb existant' : null);
     setFichierGlbEnAttente(null);
@@ -335,6 +340,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
         prixBase: prixNumerique,
         description: descPropre,
         modelUrl: urlFinale,
+        visible: visibleCatalogue,
         pieces: piecesValidees,
       };
 
@@ -372,6 +378,26 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
       toastWarning('Statut basculé sur « Sur devis ».', 'Statut mis à jour');
     } else {
       toastSuccess('Statut basculé sur « Disponible ».', 'Statut mis à jour');
+    }
+  };
+
+  const basculerVisibiliteArme = async (weapon: Weapon) => {
+    const nouvelleVisibilite = weapon.visible === false;
+    const resultat = await modifierArme(weapon.id, { visible: nouvelleVisibilite });
+    if (!resultat.ok) {
+      toastError(resultat.erreur, 'Modification refusée');
+      return;
+    }
+    if (nouvelleVisibilite) {
+      toastSuccess(
+        `« ${weapon.nom} » est de nouveau visible dans le catalogue.`,
+        'Arme publiée',
+      );
+    } else {
+      toastWarning(
+        `« ${weapon.nom} » est masquée du catalogue (maintenance / rupture).`,
+        'Arme masquée',
+      );
     }
   };
 
@@ -572,6 +598,16 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
                 placeholder="Calibre, principe mécanique, usage et particularités…"
                 className={classeChamp}
               />
+            </label>
+
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium text-ink">
+              <input
+                type="checkbox"
+                checked={visibleCatalogue}
+                onChange={(e) => setVisibleCatalogue(e.target.checked)}
+                className="size-4 accent-accent"
+              />
+              Afficher cette arme dans le catalogue public (décocher si maintenance ou rupture)
             </label>
 
             {/* Datalist des meshName extraits du .glb */}
@@ -808,6 +844,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
                   <th className="px-5 py-3.5">Arme</th>
                   <th className="px-3 py-3.5">Catégorie</th>
                   <th className="px-3 py-3.5">Statut</th>
+                  <th className="px-3 py-3.5">Catalogue</th>
                   <th className="px-3 py-3.5">Modèle 3D</th>
                   <th className="px-3 py-3.5 text-right">Prix de base</th>
                   <th className="px-5 py-3.5 text-right">Actions</th>
@@ -840,6 +877,20 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
                       >
                         {weapon.statut}
                       </span>
+                    </td>
+
+                    <td className="px-3 py-4">
+                      {weapon.visible !== false ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                          <Eye className="size-3" aria-hidden />
+                          Visible
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-ink/10 px-2.5 py-0.5 text-xs font-semibold text-ink/65">
+                          <EyeOff className="size-3" aria-hidden />
+                          Masquée
+                        </span>
+                      )}
                     </td>
 
                     <td className="px-3 py-4 text-xs">
@@ -888,6 +939,32 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
                           >
                             <Pencil className="size-3.5" aria-hidden />
                             Modifier
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void basculerVisibiliteArme(weapon)}
+                            title={
+                              weapon.visible !== false
+                                ? 'Masquer du catalogue (maintenance / rupture)'
+                                : 'Réafficher dans le catalogue'
+                            }
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                              weapon.visible !== false
+                                ? 'border-border-subtle text-ink hover:border-amber-500 hover:text-amber-600 dark:border-[#27272A]'
+                                : 'border-accent/50 bg-accent/10 text-accent hover:bg-accent hover:text-white'
+                            }`}
+                          >
+                            {weapon.visible !== false ? (
+                              <>
+                                <EyeOff className="size-3.5" aria-hidden />
+                                Masquer
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="size-3.5" aria-hidden />
+                                Afficher
+                              </>
+                            )}
                           </button>
                           <button
                             type="button"

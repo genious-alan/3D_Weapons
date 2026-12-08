@@ -46,7 +46,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
   const estArmurier = utilisateur?.role === 'ARMORER';
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border-subtle bg-paper/95 backdrop-blur-sm dark:border-[#27272A]">
+    <header className="sticky top-0 z-40 border-b border-border-subtle bg-paper/95 shadow-[0_1px_3px_rgba(10,10,10,0.06)] backdrop-blur-md dark:border-[#2C2C32] dark:shadow-[0_1px_0_rgba(255,255,255,0.04)]">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3.5">
         {/* Gauche : Logo fixe */}
         <button

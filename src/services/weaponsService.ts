@@ -29,6 +29,7 @@ interface WeaponRow {
   prix_base: number;
   description: string;
   model_url: string | null;
+  visible?: boolean;
   weapon_parts?: WeaponPartRow[];
 }
 
@@ -62,6 +63,7 @@ function mapWeaponRow(row: WeaponRow): Weapon {
     prixBase: row.prix_base,
     description: row.description,
     modelUrl: row.model_url ?? undefined,
+    visible: row.visible ?? true,
     pieces: parts,
   };
 }
@@ -114,6 +116,7 @@ export async function createWeapon(arme: NewWeapon): Promise<Weapon> {
       prix_base: arme.prixBase,
       description: arme.description,
       model_url: arme.modelUrl ?? null,
+      visible: arme.visible ?? true,
     })
     .select('id')
     .single<{ id: string }>();
@@ -141,6 +144,7 @@ export async function updateWeapon(id: string, modifications: WeaponUpdate): Pro
   if (modifications.prixBase !== undefined) payload.prix_base = modifications.prixBase;
   if (modifications.description !== undefined) payload.description = modifications.description;
   if (modifications.modelUrl !== undefined) payload.model_url = modifications.modelUrl || null;
+  if (modifications.visible !== undefined) payload.visible = modifications.visible;
 
   if (Object.keys(payload).length > 0) {
     const { error } = await supabase.from('weapons').update(payload).eq('id', id);
