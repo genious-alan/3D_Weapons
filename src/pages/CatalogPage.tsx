@@ -42,27 +42,32 @@ export function CatalogPage({ onNavigate }: CatalogPageProps) {
   const [recherche, setRecherche] = useState('');
   const sectionGammes = useRef<HTMLElement>(null);
 
+  const armesVisibles = useMemo(
+    () => weapons.filter((w) => w.visible !== false),
+    [weapons],
+  );
+
   const armeHero = useMemo(
     () =>
-      weapons.find((w) => `${w.nom} ${w.reference}`.toLowerCase().includes('flare')) ??
-      weapons.find((w) => Boolean(w.modelUrl)) ??
-      weapons.find((w) => w.reference === 'FA-556') ??
-      weapons[0],
-    [weapons],
+      armesVisibles.find((w) => `${w.nom} ${w.reference}`.toLowerCase().includes('flare')) ??
+      armesVisibles.find((w) => Boolean(w.modelUrl)) ??
+      armesVisibles.find((w) => w.reference === 'FA-556') ??
+      armesVisibles[0],
+    [armesVisibles],
   );
 
   const resultats = useMemo(() => {
     const terme = normaliser(recherche);
-    return weapons.filter(
+    return armesVisibles.filter(
       (w) =>
         correspondAuFiltre(w, filtre) &&
         (terme === '' ||
           normaliser(w.nom).includes(terme) ||
           normaliser(w.reference).includes(terme)),
     );
-  }, [weapons, filtre, recherche]);
+  }, [armesVisibles, filtre, recherche]);
 
-  const compter = (f: Filtre) => weapons.filter((w) => correspondAuFiltre(w, f)).length;
+  const compter = (f: Filtre) => armesVisibles.filter((w) => correspondAuFiltre(w, f)).length;
 
   const defilerVersCatalogue = () => {
     sectionGammes.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -70,14 +75,14 @@ export function CatalogPage({ onNavigate }: CatalogPageProps) {
 
   return (
     <div>
-      {/* ---------------- Section 1 : Hero éditorial sur fond quadrillé subtil ---------------- */}
+      {/* ---------------- Section 1 : Hero éditorial sur fond contrasté & quadrillé ---------------- */}
       <section
         aria-label="Présentation 3D weapons"
-        className="relative overflow-hidden border-b border-border-subtle bg-surface dark:border-[#27272A]"
+        className="relative overflow-hidden border-b border-border-subtle bg-paper dark:border-[#2C2C32]"
         style={{
           backgroundImage:
-            'linear-gradient(to right, rgba(128,128,128,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(128,128,128,0.08) 1px, transparent 1px)',
-          backgroundSize: '36px 36px',
+            'radial-gradient(circle at 82% 28%, rgba(249,115,22,0.09), transparent 48%), linear-gradient(to right, rgba(128,128,128,0.09) 1px, transparent 1px), linear-gradient(to bottom, rgba(128,128,128,0.09) 1px, transparent 1px)',
+          backgroundSize: '100% 100%, 36px 36px, 36px 36px',
         }}
       >
         <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[1.05fr_1.15fr] lg:py-20">

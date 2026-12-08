@@ -56,8 +56,10 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
   const ouvrirNavigation3D = () => {
     setMenuMobileOuvert(false);
     if (route.page === 'produit') return;
+    const armesVisibles = weapons.filter((w) => w.visible !== false);
     const premiereArme =
-      weapons.find((w) => `${w.nom} ${w.reference}`.toLowerCase().includes('flare')) ?? weapons[0];
+      armesVisibles.find((w) => `${w.nom} ${w.reference}`.toLowerCase().includes('flare')) ??
+      armesVisibles[0];
     if (!premiereArme) {
       toastWarning('Aucune arme disponible pour la navigation 3D.');
       return;
@@ -73,7 +75,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border-subtle bg-paper/95 backdrop-blur-sm dark:border-[#27272A]">
+    <header className="sticky top-0 z-40 border-b border-border-subtle bg-paper/95 shadow-[0_1px_3px_rgba(10,10,10,0.06)] backdrop-blur-md dark:border-[#2C2C32] dark:shadow-[0_1px_0_rgba(255,255,255,0.04)]">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 md:py-3.5">
         {/* Gauche : Logo fixe toujours visible */}
         <button

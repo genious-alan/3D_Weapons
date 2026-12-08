@@ -8,22 +8,26 @@
 :root {
   color-scheme: light;
   scroll-padding-top: 5.5rem;
+  /* 3 niveaux de profondeur en Mode Jour (style B2B éditorial) */
+  --canvas: #f4f4f5;
   --paper: #ffffff;
-  --surface: #fafafa;
+  --surface: #f1f1f4;
   --ink: #0a0a0a;
-  --ink-soft: #141414;
-  --border-ui: #0a0a0a;
+  --ink-soft: #27272a;
+  --border-ui: #d4d4d8;
   --border-subtle: #e4e4e7;
 }
 
 html.dark {
   color-scheme: dark;
-  --paper: #09090b;
-  --surface: #141416;
+  /* 3 niveaux de profondeur en Mode Nuit */
+  --canvas: #09090b;
+  --paper: #131316;
+  --surface: #1c1c21;
   --ink: #fafafa;
-  --ink-soft: #e4e4e7;
+  --ink-soft: #d4d4d8;
   --border-ui: #27272a;
-  --border-subtle: #27272a;
+  --border-subtle: #2c2c32;
 }
 
 /* ---------------------------------------------------------------
@@ -35,6 +39,7 @@ html.dark {
   --font-sans: "Inter", sans-serif;
 
   /* Palette dynamique Jour / Nuit */
+  --color-canvas: var(--canvas);
   --color-paper: var(--paper);
   --color-surface: var(--surface);
   --color-ink: var(--ink);
@@ -51,7 +56,7 @@ html.dark {
   body {
     margin: 0;
     min-height: 100svh;
-    background-color: var(--paper);
+    background-color: var(--canvas);
     color: var(--ink);
     font-family: var(--font-sans);
     transition: background-color 180ms ease, color 180ms ease;
@@ -77,11 +82,11 @@ html.dark {
 
 /* Adaptation automatique des panneaux clairs existants en Mode Nuit */
 html.dark .bg-\[\#FAFAFA\] {
-  background-color: #141416;
+  background-color: #1c1c21;
 }
 
 html.dark .border-ink {
-  border-color: #27272a;
+  border-color: #2c2c32;
 }
 
 /* ---------------------------------------------------------------

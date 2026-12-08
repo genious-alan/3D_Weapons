@@ -350,16 +350,16 @@ function FicheDetaillee({ weapon, onRetour }: FicheDetailleeProps) {
 }
 
 export function WeaponDetailPage({ weaponId, onNavigate }: WeaponDetailPageProps) {
-  const { weapons } = useApp();
+  const { weapons, utilisateur } = useApp();
   const weapon = weapons.find((w) => w.id === weaponId);
   const retour = () => onNavigate({ page: 'catalogue' });
 
-  if (!weapon) {
+  if (!weapon || (weapon.visible === false && utilisateur?.role !== 'ARMORER')) {
     return (
       <PagePlaceholder
         surtitre="Fiche produit"
-        titre="Arme introuvable"
-        description="Cette arme n'existe pas ou a été retirée du catalogue."
+        titre="Arme indisponible"
+        description="Cette arme est actuellement masquée du catalogue (maintenance ou rupture) ou introuvable."
         onRetour={retour}
       />
     );

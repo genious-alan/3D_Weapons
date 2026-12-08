@@ -130,17 +130,17 @@ export function WeaponCard({ weapon, onInspecter }: WeaponCardProps) {
   };
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-ink/40 hover:shadow-md dark:border-[#27272A] dark:bg-[#141416] dark:hover:border-accent/50">
+    <article className="group flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-paper shadow-[0_1px_3px_rgba(10,10,10,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg dark:border-[#2C2C32] dark:bg-[#131316] dark:shadow-none dark:hover:border-accent/60">
       {/* Zone visuelle supérieure */}
       <button
         type="button"
         onClick={() => onInspecter(weapon.id)}
         aria-label={`Voir la fiche 3D de ${weapon.nom}`}
-        className="relative flex aspect-[4/3] w-full flex-col items-center justify-center border-b border-border-subtle bg-surface px-4 dark:border-[#27272A] dark:bg-[#09090B]/60"
+        className="relative flex aspect-[4/3] w-full flex-col items-center justify-center border-b border-border-subtle bg-surface px-4 dark:border-[#2C2C32] dark:bg-[#1C1C21]"
         style={{
           backgroundImage:
-            'linear-gradient(to right, rgba(128,128,128,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(128,128,128,0.06) 1px, transparent 1px)',
-          backgroundSize: '24px 24px',
+            'radial-gradient(circle at 50% 45%, rgba(249,115,22,0.05), transparent 65%), linear-gradient(to right, rgba(128,128,128,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(128,128,128,0.07) 1px, transparent 1px)',
+          backgroundSize: '100% 100%, 24px 24px, 24px 24px',
         }}
       >
         {/* Badge discret "3D preview" en haut à gauche */}
