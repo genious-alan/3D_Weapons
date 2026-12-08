@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
 import { Bounds, Grid, Html, OrbitControls } from '@react-three/drei';
 import type * as THREE from 'three';
@@ -56,6 +56,11 @@ function Assemblage({ pieces, etape, meshActif, onSelectPart, onResolution, chil
 
   useExplodeAnimation({ racine, pieces, etape, meshActif, meshSurvole, onResolution });
 
+  // Restaure le curseur si le visualiseur est démonté pendant un survol.
+  useEffect(() => () => {
+    document.body.style.cursor = 'auto';
+  }, []);
+
   const auSurvol = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     const nom = trouverPiece(e.object, parMesh)?.meshName ?? null;
@@ -108,7 +113,9 @@ export function WeaponViewer3D({
   const nombrePieces = pieces.length;
   const etape = Math.min(Math.max(currentStep, 0), nombrePieces);
 
-  const [erreurModele, setErreurModele] = useState<string | null>(null);
+  // L'erreur est rattachée à l'URL fautive : elle disparaît si le modèle change.
+  const [erreur, setErreur] = useState<{ url: string; message: string } | null>(null);
+  const erreurModele = erreur && erreur.url === modelUrl ? erreur.message : null;
   const [manquants, setManquants] = useState<string[]>([]);
 
   const pieceEtape = etape > 0 ? pieces[etape - 1] : undefined;
@@ -160,7 +167,7 @@ export function WeaponViewer3D({
           <ModelErrorBoundary
             key={modelUrl}
             fallback={secours}
-            onError={(erreur) => setErreurModele(erreur.message || 'Fichier illisible.')}
+            onError={(e) => setErreur({ url: modelUrl, message: e.message || 'Fichier illisible.' })}
           >
             <Suspense fallback={<Chargement />}>
               <Assemblage {...proprietesAssemblage}>
