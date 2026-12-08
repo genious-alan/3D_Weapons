@@ -1,9 +1,9 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
-  AlertTriangle,
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Box,
-  CheckCircle2,
   FileBox,
   Pencil,
   Plus,
@@ -20,9 +20,10 @@ import { formaterPrix } from '../utils/format';
 import { extraireMaillagesGlb, libelleDepuisMeshName } from '../utils/glbInspector';
 
 /* ---------------------------------------------------------------
-   Module d'administration Armurier :
-   Import de fichiers .glb, extraction des meshName, mapping de la
-   nomenclature et gestion du catalogue existant.
+   Espace Armurier ergonomique :
+   - Vue par défaut : Catalogue Armurier + bouton "+ Ajouter une nouvelle arme"
+   - Formulaire masqué par défaut, ouvert à la demande (création ou édition)
+   - Saisie progressive des pièces via "+ Ajouter une pièce" (blocs réordonnables)
    --------------------------------------------------------------- */
 
 interface ArmorerPageProps {
@@ -93,8 +94,11 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
   const { weapons, ajouterArme, modifierArme, supprimerArme, televerserModele } = useApp();
   const { toastSuccess, toastWarning, toastError } = useToast();
 
-  /* ---------------- État du formulaire ---------------- */
+  /* ---------------- Visibilité du formulaire ---------------- */
+  const [formulaireOuvert, setFormulaireOuvert] = useState(false);
   const [armeEnEditionId, setArmeEnEditionId] = useState<string | null>(null);
+
+  /* ---------------- Champs généraux de l'arme ---------------- */
   const [nom, setNom] = useState('');
   const [reference, setReference] = useState('');
   const [categorie, setCategorie] = useState<WeaponCategory>('Civil');
@@ -102,22 +106,22 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
   const [prixBase, setPrixBase] = useState('');
   const [description, setDescription] = useState('');
 
+  /* ---------------- Fichier 3D (.glb) ---------------- */
   const [nomFichierGlb, setNomFichierGlb] = useState<string | null>(null);
   const [fichierGlbEnAttente, setFichierGlbEnAttente] = useState<File | null>(null);
   const [modelUrl, setModelUrl] = useState<string | undefined>(undefined);
+  const [maillagesDetectes, setMaillagesDetectes] = useState<string[]>([]);
   const [analyseEnCours, setAnalyseEnCours] = useState(false);
   const [enregistrementEnCours, setEnregistrementEnCours] = useState(false);
-  const [erreurGlb, setErreurGlb] = useState<string | null>(null);
 
-  const [lignesPieces, setLignesPieces] = useState<LignePieceForm[]>([creerLignePiece('canon', 2)]);
-  const [erreurFormulaire, setErreurFormulaire] = useState<string | null>(null);
-  const [succesFormulaire, setSuccesFormulaire] = useState<string | null>(null);
-
+  /* ---------------- Pièces ajoutées progressivement ---------------- */
+  const [lignesPieces, setLignesPieces] = useState<LignePieceForm[]>([]);
   const [idConfirmationSuppression, setIdConfirmationSuppression] = useState<string | null>(null);
-  const inputFichierRef = useRef<HTMLInputElement>(null);
-  const formulaireRef = useRef<HTMLFormElement>(null);
 
-  const reinitialiserFormulaire = () => {
+  const inputFichierRef = useRef<HTMLInputElement>(null);
+  const formulaireRef = useRef<HTMLElement>(null);
+
+  const viderChampsFormulaire = () => {
     setArmeEnEditionId(null);
     setNom('');
     setReference('');
@@ -128,13 +132,25 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
     setModelUrl(undefined);
     setNomFichierGlb(null);
     setFichierGlbEnAttente(null);
-    setErreurGlb(null);
-    setErreurFormulaire(null);
-    setLignesPieces([creerLignePiece('canon', 2)]);
+    setMaillagesDetectes([]);
+    setLignesPieces([]);
     if (inputFichierRef.current) inputFichierRef.current.value = '';
   };
 
-  /** Charge une arme existante dans le formulaire pour modification complète. */
+  const ouvrirNouvelleArme = () => {
+    viderChampsFormulaire();
+    setLignesPieces([creerLignePiece('canon', 0)]);
+    setFormulaireOuvert(true);
+    window.setTimeout(() => {
+      formulaireRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
+  const fermerFormulaire = () => {
+    setFormulaireOuvert(false);
+    viderChampsFormulaire();
+  };
+
   const chargerPourEdition = (weapon: Weapon) => {
     setArmeEnEditionId(weapon.id);
     setNom(weapon.nom);
@@ -146,28 +162,22 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
     setModelUrl(weapon.modelUrl);
     setNomFichierGlb(weapon.modelUrl ? 'Modèle .glb existant' : null);
     setFichierGlbEnAttente(null);
-    setErreurGlb(null);
-    setErreurFormulaire(null);
-    setSuccesFormulaire(null);
-    setLignesPieces(
-      weapon.pieces.length > 0
-        ? weapon.pieces.map(creerLigneDepuisPiece)
-        : [creerLignePiece('canon', 2)],
-    );
+    setMaillagesDetectes(weapon.pieces.map((p) => p.meshName));
+    setLignesPieces(weapon.pieces.map(creerLigneDepuisPiece));
+    setFormulaireOuvert(true);
     if (inputFichierRef.current) inputFichierRef.current.value = '';
-    formulaireRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.setTimeout(() => {
+      formulaireRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
   };
 
-  /* ---------------- Import & extraction .glb ---------------- */
+  /* ---------------- Import & analyse locale du .glb ---------------- */
   const auChangementFichier = async (evenement: ChangeEvent<HTMLInputElement>) => {
     const fichier = evenement.target.files?.[0];
     if (!fichier) return;
 
-    setErreurGlb(null);
-    setErreurFormulaire(null);
-
     if (!fichier.name.toLowerCase().endsWith('.glb')) {
-      setErreurGlb('Format non pris en charge : seuls les fichiers binaires .glb sont acceptés.');
+      toastError('Seuls les fichiers 3D au format .glb sont acceptés.', 'Format invalide');
       evenement.target.value = '';
       return;
     }
@@ -180,22 +190,27 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
       URL.revokeObjectURL(urlLocale);
       setFichierGlbEnAttente(fichier);
       setNomFichierGlb(fichier.name);
+      setMaillagesDetectes(maillages);
 
       if (maillages.length > 0) {
         setLignesPieces(maillages.map((meshName, index) => creerLignePiece(meshName, index)));
+        toastSuccess(
+          `${maillages.length} maillage(s) détecté(s) dans « ${fichier.name} ».`,
+          'Fichier .glb analysé',
+        );
       } else {
-        setErreurGlb(
-          'Modèle .glb chargé, mais aucun maillage nommé n’a été détecté. Vous pouvez saisir les meshName manuellement ci-dessous.',
+        toastWarning(
+          'Aucun maillage nommé détecté. Ajoutez vos pièces manuellement ci-dessous.',
+          'Fichier .glb chargé',
         );
       }
     } catch (erreur) {
       URL.revokeObjectURL(urlLocale);
-      setModelUrl(undefined);
+      setFichierGlbEnAttente(null);
       setNomFichierGlb(null);
-      setErreurGlb(
-        erreur instanceof Error
-          ? `Impossible de lire le fichier .glb : ${erreur.message}`
-          : 'Le fichier .glb semble corrompu ou illisible.',
+      toastError(
+        erreur instanceof Error ? erreur.message : 'Le fichier .glb semble corrompu ou illisible.',
+        'Lecture .glb impossible',
       );
     } finally {
       setAnalyseEnCours(false);
@@ -206,40 +221,53 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
     setModelUrl(undefined);
     setNomFichierGlb(null);
     setFichierGlbEnAttente(null);
-    setErreurGlb(null);
+    setMaillagesDetectes([]);
     if (inputFichierRef.current) inputFichierRef.current.value = '';
   };
 
-  /* ---------------- Édition des lignes de nomenclature ---------------- */
-  const mettreAJourLigne = <K extends keyof LignePieceForm>(id: string, champ: K, valeur: LignePieceForm[K]) => {
-    setLignesPieces((precedent) =>
-      precedent.map((ligne) => (ligne.id === id ? { ...ligne, [champ]: valeur } : ligne)),
-    );
+  /* ---------------- Gestion progressive des blocs Pièces ---------------- */
+  const ajouterBlocPiece = () => {
+    const dejaUtilises = new Set(lignesPieces.map((l) => l.meshName));
+    const prochainMesh = maillagesDetectes.find((m) => !dejaUtilises.has(m)) ?? '';
+    setLignesPieces((prev) => [...prev, creerLignePiece(prochainMesh, prev.length)]);
+  };
+
+  const mettreAJourLigne = <K extends keyof LignePieceForm>(
+    id: string,
+    champ: K,
+    valeur: LignePieceForm[K],
+  ) => {
+    setLignesPieces((prev) => prev.map((l) => (l.id === id ? { ...l, [champ]: valeur } : l)));
   };
 
   const appliquerPrereglage = (id: string, vecteur: Vector3Tuple) => {
-    setLignesPieces((precedent) =>
-      precedent.map((ligne) =>
-        ligne.id === id
-          ? { ...ligne, x: String(vecteur[0]), y: String(vecteur[1]), z: String(vecteur[2]) }
-          : ligne,
+    setLignesPieces((prev) =>
+      prev.map((l) =>
+        l.id === id
+          ? { ...l, x: String(vecteur[0]), y: String(vecteur[1]), z: String(vecteur[2]) }
+          : l,
       ),
     );
   };
 
-  const ajouterLigneManuelle = () => {
-    setLignesPieces((precedent) => [...precedent, creerLignePiece('', precedent.length)]);
+  const deplacerLigne = (index: number, direction: -1 | 1) => {
+    const cible = index + direction;
+    if (cible < 0 || cible >= lignesPieces.length) return;
+    setLignesPieces((prev) => {
+      const copie = [...prev];
+      const [element] = copie.splice(index, 1);
+      copie.splice(cible, 0, element);
+      return copie;
+    });
   };
 
   const retirerLigne = (id: string) => {
-    setLignesPieces((precedent) => precedent.filter((ligne) => ligne.id !== id));
+    setLignesPieces((prev) => prev.filter((l) => l.id !== id));
   };
 
-  /* ---------------- Enregistrement dans le store ---------------- */
+  /* ---------------- Enregistrement Supabase ---------------- */
   const soumettreArme = async (evenement: FormEvent<HTMLFormElement>) => {
     evenement.preventDefault();
-    setErreurFormulaire(null);
-    setSuccesFormulaire(null);
 
     const nomPropre = nom.trim();
     const refPropre = reference.trim().toUpperCase();
@@ -247,12 +275,12 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
     const prixNumerique = Math.max(0, Math.round(parserNombre(prixBase, 0)));
 
     if (!nomPropre || !refPropre || !descPropre) {
-      setErreurFormulaire('Renseignez le nom, la référence et la description de l’arme.');
+      toastError('Renseignez le nom, la référence et la description de l’arme.', 'Champs requis');
       return;
     }
 
     if (lignesPieces.length === 0) {
-      setErreurFormulaire('Ajoutez au moins une pièce dans la nomenclature technique.');
+      toastError('Ajoutez au moins une pièce avec le bouton « + Ajouter une pièce ».', 'Nomenclature vide');
       return;
     }
 
@@ -263,11 +291,11 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
       const meshPropre = ligne.meshName.trim();
       const pieceNomPropre = ligne.nomPiece.trim();
       if (!meshPropre || !pieceNomPropre) {
-        setErreurFormulaire('Chaque ligne de nomenclature doit comporter un meshName et un nom commercial.');
+        toastError('Chaque pièce doit comporter un nom commercial et un meshName.', 'Pièce incomplète');
         return;
       }
       if (nomsMeshVus.has(meshPropre)) {
-        setErreurFormulaire(`Le meshName « ${meshPropre} » apparaît plusieurs fois dans la nomenclature.`);
+        toastError(`Le meshName « ${meshPropre} » est en doublon.`, 'Doublon détecté');
         return;
       }
       nomsMeshVus.add(meshPropre);
@@ -279,7 +307,11 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
         roleDescription: ligne.roleDescription.trim() || 'Composant technique de l’arme.',
         remplacable: ligne.remplacable,
         prixUnitaire: Math.max(0, Math.round(parserNombre(ligne.prixUnitaire, 0))),
-        positionExplode: [parserNombre(ligne.x, 0), parserNombre(ligne.y, 0), parserNombre(ligne.z, 0)],
+        positionExplode: [
+          parserNombre(ligne.x, 0),
+          parserNombre(ligne.y, 0),
+          parserNombre(ligne.z, 0),
+        ],
       });
     }
 
@@ -289,7 +321,6 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
       if (fichierGlbEnAttente) {
         const upload = await televerserModele(fichierGlbEnAttente, refPropre);
         if (!upload.ok) {
-          setErreurFormulaire(upload.erreur);
           toastError(upload.erreur, 'Échec upload .glb');
           return;
         }
@@ -312,29 +343,28 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
         : await ajouterArme(donneesArme);
 
       if (!resultat.ok) {
-        setErreurFormulaire(resultat.erreur);
         toastError(resultat.erreur, 'Enregistrement refusé');
         return;
       }
 
-      const messageConfirmation = armeEnEditionId
-        ? `Modifications enregistrées pour « ${nomPropre} » (${refPropre}).`
-        : `Arme « ${nomPropre} » (${refPropre}) ajoutée au catalogue.`;
+      toastSuccess(
+        armeEnEditionId
+          ? `Modifications enregistrées pour « ${nomPropre} » (${refPropre}).`
+          : `Arme « ${nomPropre} » (${refPropre}) ajoutée au catalogue.`,
+        armeEnEditionId ? 'Arme modifiée' : 'Arme ajoutée',
+      );
 
-      reinitialiserFormulaire();
-      setSuccesFormulaire(messageConfirmation);
-      toastSuccess(messageConfirmation, armeEnEditionId ? 'Arme modifiée' : 'Arme ajoutée');
+      fermerFormulaire();
     } finally {
       setEnregistrementEnCours(false);
     }
   };
 
-  /* ---------------- Actions catalogue existant ---------------- */
+  /* ---------------- Actions sur la liste existante ---------------- */
   const basculerStatutArme = async (weaponId: string, statutActuel: WeaponStatus) => {
     const nouveauStatut: WeaponStatus = statutActuel === 'Disponible' ? 'Sur devis' : 'Disponible';
     const resultat = await modifierArme(weaponId, { statut: nouveauStatut });
     if (!resultat.ok) {
-      setErreurFormulaire(resultat.erreur);
       toastError(resultat.erreur, 'Modification refusée');
       return;
     }
@@ -346,10 +376,9 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
   };
 
   const confirmerSuppression = async (weaponId: string) => {
-    if (armeEnEditionId === weaponId) reinitialiserFormulaire();
+    if (armeEnEditionId === weaponId) fermerFormulaire();
     const resultat = await supprimerArme(weaponId);
     if (!resultat.ok) {
-      setErreurFormulaire(resultat.erreur);
       toastError(resultat.erreur, 'Suppression refusée');
     } else {
       toastSuccess('Arme supprimée du catalogue.', 'Suppression effectuée');
@@ -358,514 +387,534 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
   };
 
   const classeChamp =
-    'mt-1 w-full border border-ink bg-paper px-3 py-2 text-sm outline-none placeholder:text-ink/40 focus:border-accent focus:ring-1 focus:ring-accent';
+    'mt-1.5 w-full rounded-lg border border-border-subtle bg-paper px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-ink/35 focus:border-accent dark:border-[#27272A] dark:bg-[#09090B]';
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-10">
+    <div className="mx-auto max-w-7xl px-6 py-8">
       <button
         type="button"
         onClick={() => onNavigate({ page: 'catalogue' })}
-        className="mb-6 inline-flex items-center gap-2 border border-ink px-3.5 py-1.5 text-sm font-medium transition-colors hover:bg-ink hover:text-paper"
+        className="mb-5 inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-paper px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A]"
       >
-        <ArrowLeft className="size-4" aria-hidden />
+        <ArrowLeft className="size-3.5" aria-hidden />
         Retour au catalogue
       </button>
 
-      <header className="border-b border-ink pb-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-dark">
-          Espace Armurier · Administration
-        </p>
-        <h1 className="mt-2 font-serif text-4xl font-bold md:text-5xl">
-          Import 3D (.glb) &amp; gestion du catalogue
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-ink/70">
-          Importez un modèle 3D au format glTF binaire (.glb) pour extraire automatiquement ses maillages,
-          configurez les vecteurs d&apos;éclatement et publiez la fiche dans le catalogue.
-        </p>
+      {/* En-tête Catalogue Armurier + bouton principal "+ Ajouter une nouvelle arme" */}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-6 dark:border-[#27272A]">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent">
+            Administration · Espace Armurier
+          </p>
+          <h1 className="mt-1.5 font-serif text-3xl font-bold tracking-tight sm:text-4xl">
+            Catalogue Armurier
+          </h1>
+          <p className="mt-1 text-sm text-ink/65">
+            {weapons.length} arme{weapons.length > 1 ? 's' : ''} référencée
+            {weapons.length > 1 ? 's' : ''} en base PostgreSQL.
+          </p>
+        </div>
+
+        {!formulaireOuvert ? (
+          <button
+            type="button"
+            onClick={ouvrirNouvelleArme}
+            className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-dark"
+          >
+            <Plus className="size-4" aria-hidden />
+            Ajouter une nouvelle arme
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={fermerFormulaire}
+            className="inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-paper px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:border-ink dark:border-[#27272A]"
+          >
+            <X className="size-4" aria-hidden />
+            Annuler / Fermer
+          </button>
+        )}
       </header>
 
-      {/* ---------------- Section 1 & 2 : Formulaire + Mapping ---------------- */}
-      <form ref={formulaireRef} onSubmit={soumettreArme} className="mt-8 scroll-mt-24 space-y-8">
-        <section aria-label="Informations générales et import GLB" className="border border-ink bg-paper p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* ---------------- Formulaire masqué par défaut (Création / Édition) ---------------- */}
+      {formulaireOuvert && (
+        <section
+          ref={formulaireRef}
+          aria-label="Formulaire d'arme"
+          className="mt-8 scroll-mt-24 rounded-2xl border border-border-subtle bg-paper p-6 shadow-xs dark:border-[#27272A] dark:bg-[#141416]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4 dark:border-[#27272A]">
             <div>
-              <h2 className="font-serif text-2xl font-semibold">
-                {armeEnEditionId ? '1. Modifier une arme existante' : '1. Nouvelle arme & fichier 3D'}
+              <h2 className="font-serif text-2xl font-bold text-ink">
+                {armeEnEditionId ? 'Modifier une arme existante' : 'Nouvelle arme'}
               </h2>
-              {armeEnEditionId && (
-                <p className="mt-1 text-xs font-medium text-accent-dark">
-                  Mode édition actif : vous pouvez modifier toutes les informations, remplacer le .glb et ajuster la nomenclature.
-                </p>
-              )}
-            </div>
-
-            {armeEnEditionId && (
-              <button
-                type="button"
-                onClick={reinitialiserFormulaire}
-                className="inline-flex items-center gap-1.5 border border-ink px-3 py-1.5 text-xs font-medium transition-colors hover:bg-ink hover:text-paper"
-              >
-                <X className="size-3.5" aria-hidden />
-                Annuler la modification
-              </button>
-            )}
-          </div>
-
-          <div className="mt-5 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
-              Nom de l&apos;arme *
-              <input
-                type="text"
-                required
-                value={nom}
-                onChange={(e) => setNom(e.target.value)}
-                placeholder="Ex. Fusil de précision M24"
-                className={classeChamp}
-              />
-            </label>
-
-            <label className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
-              Référence *
-              <input
-                type="text"
-                required
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-                placeholder="Ex. ARM-2026-04"
-                className={`${classeChamp} font-mono uppercase`}
-              />
-            </label>
-
-            <label className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
-              Prix de base (FCFA) *
-              <input
-                type="number"
-                min={0}
-                step={1000}
-                required
-                value={prixBase}
-                onChange={(e) => setPrixBase(e.target.value)}
-                placeholder="Ex. 1500000"
-                className={`${classeChamp} font-mono`}
-              />
-            </label>
-
-            <label className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
-              Catégorie
-              <select
-                value={categorie}
-                onChange={(e) => setCategorie(e.target.value as WeaponCategory)}
-                className={classeChamp}
-              >
-                <option value="Civil">Civil</option>
-                <option value="Militaire">Militaire</option>
-              </select>
-            </label>
-
-            <label className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
-              Statut commercial
-              <select
-                value={statut}
-                onChange={(e) => setStatut(e.target.value as WeaponStatus)}
-                className={classeChamp}
-              >
-                <option value="Disponible">Disponible</option>
-                <option value="Sur devis">Sur devis</option>
-              </select>
-            </label>
-
-            <div className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
-              <span>Modèle 3D (.glb uniquement)</span>
-              <div className="mt-1 flex items-center gap-2">
-                <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 border border-dashed border-ink bg-[#FAFAFA] px-3 py-2 text-xs font-medium normal-case tracking-normal transition-colors hover:border-accent hover:text-accent-dark">
-                  <Upload className="size-4 shrink-0" aria-hidden />
-                  <span className="truncate">
-                    {analyseEnCours
-                      ? 'Extraction des maillages…'
-                      : nomFichierGlb ?? 'Importer un fichier .glb'}
-                  </span>
-                  <input
-                    ref={inputFichierRef}
-                    type="file"
-                    accept=".glb"
-                    onChange={auChangementFichier}
-                    className="sr-only"
-                  />
-                </label>
-
-                {nomFichierGlb && (
-                  <button
-                    type="button"
-                    onClick={retirerFichierGlb}
-                    title="Retirer le fichier .glb"
-                    aria-label="Retirer le fichier .glb"
-                    className="inline-flex size-9 items-center justify-center border border-ink hover:bg-ink hover:text-paper"
-                  >
-                    <X className="size-4" aria-hidden />
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <label className="mt-5 block text-xs font-semibold uppercase tracking-wider text-ink/70">
-            Description technique *
-            <textarea
-              required
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Calibre, mécanisme, usage prévu et caractéristiques principales…"
-              className={classeChamp}
-            />
-          </label>
-
-          {nomFichierGlb && !erreurGlb && (
-            <p className="mt-3 flex items-center gap-2 text-xs font-medium text-accent-dark">
-              <FileBox className="size-4" aria-hidden />
-              Fichier <strong>{nomFichierGlb}</strong> analysé : {lignesPieces.length} maillage
-              {lignesPieces.length > 1 ? 's' : ''} prêt{lignesPieces.length > 1 ? 's' : ''} pour le mapping.
-            </p>
-          )}
-
-          {erreurGlb && (
-            <p role="alert" className="mt-3 flex items-center gap-2 border border-ink bg-[#FAFAFA] px-3 py-2 text-xs">
-              <AlertTriangle className="size-4 shrink-0 text-accent-dark" aria-hidden />
-              {erreurGlb}
-            </p>
-          )}
-        </section>
-
-        {/* ---------------- Section 2 : Mapping de la nomenclature ---------------- */}
-        <section aria-label="Tableau de mapping de la nomenclature" className="border border-ink bg-paper">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink px-6 py-4">
-            <div>
-              <h2 className="font-serif text-2xl font-semibold">2. Mapping de la nomenclature 3D</h2>
               <p className="mt-0.5 text-xs text-ink/60">
-                Associez chaque <code className="font-mono">meshName</code> à sa désignation commerciale et son vecteur d&apos;éclatement.
+                Renseignez les informations générales, importez un modèle .glb (optionnel) et ajoutez
+                vos pièces au fur et à mesure.
               </p>
             </div>
-
             <button
               type="button"
-              onClick={ajouterLigneManuelle}
-              className="inline-flex items-center gap-2 border border-ink bg-paper px-3.5 py-2 text-xs font-semibold uppercase tracking-wider transition-colors hover:bg-ink hover:text-paper"
+              onClick={fermerFormulaire}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle px-3 py-1.5 text-xs font-medium text-ink/75 transition-colors hover:border-ink hover:text-ink dark:border-[#27272A]"
             >
-              <Plus className="size-4" aria-hidden />
-              Ajouter une pièce
+              <X className="size-3.5" aria-hidden />
+              Annuler / Fermer
             </button>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-ink bg-[#FAFAFA] text-[11px] uppercase tracking-wider text-ink/70">
-                  <th scope="col" className="px-3 py-2.5 font-semibold">
-                    meshName
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">
-                    Nom commercial &amp; rôle technique
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-center font-semibold">
-                    Rempl.
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">
-                    Prix (FCFA)
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">
-                    Vecteur d&apos;éclatement (X, Y, Z)
-                  </th>
-                  <th scope="col" className="w-10 px-2 py-2.5">
-                    <span className="sr-only">Retirer</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink/20">
+          <form onSubmit={(e) => void soumettreArme(e)} className="mt-6 space-y-8">
+            {/* Champs généraux */}
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
+                Nom de l&apos;arme *
+                <input
+                  type="text"
+                  required
+                  value={nom}
+                  onChange={(e) => setNom(e.target.value)}
+                  placeholder="Ex. Fusil de précision M24"
+                  className={classeChamp}
+                />
+              </label>
+
+              <label className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
+                Référence *
+                <input
+                  type="text"
+                  required
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  placeholder="Ex. ARM-2026-04"
+                  className={`${classeChamp} font-mono uppercase`}
+                />
+              </label>
+
+              <label className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
+                Prix de base (FCFA) *
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  required
+                  value={prixBase}
+                  onChange={(e) => setPrixBase(e.target.value)}
+                  placeholder="Ex. 1500000"
+                  className={`${classeChamp} font-mono`}
+                />
+              </label>
+
+              <label className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
+                Catégorie *
+                <select
+                  value={categorie}
+                  onChange={(e) => setCategorie(e.target.value as WeaponCategory)}
+                  className={classeChamp}
+                >
+                  <option value="Civil">Civil</option>
+                  <option value="Militaire">Militaire</option>
+                </select>
+              </label>
+
+              <label className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
+                Statut commercial *
+                <select
+                  value={statut}
+                  onChange={(e) => setStatut(e.target.value as WeaponStatus)}
+                  className={classeChamp}
+                >
+                  <option value="Disponible">Disponible</option>
+                  <option value="Sur devis">Sur devis</option>
+                </select>
+              </label>
+
+              {/* Import fichier .glb optionnel */}
+              <div className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
+                Modèle 3D (.glb, optionnel)
+                <div className="mt-1.5 flex items-center gap-2">
+                  <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-border-subtle bg-surface px-3 py-2 text-xs font-medium normal-case tracking-normal text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A] dark:bg-[#09090B]">
+                    <Upload className="size-3.5 text-accent" aria-hidden />
+                    <span className="truncate">
+                      {analyseEnCours
+                        ? 'Analyse en cours…'
+                        : nomFichierGlb ?? 'Importer un fichier .glb'}
+                    </span>
+                    <input
+                      ref={inputFichierRef}
+                      type="file"
+                      accept=".glb"
+                      onChange={(e) => void auChangementFichier(e)}
+                      className="sr-only"
+                    />
+                  </label>
+                  {nomFichierGlb && (
+                    <button
+                      type="button"
+                      onClick={retirerFichierGlb}
+                      title="Retirer le fichier .glb"
+                      aria-label="Retirer le fichier .glb"
+                      className="flex size-9 items-center justify-center rounded-lg border border-border-subtle text-ink/60 transition-colors hover:border-red-600 hover:text-red-600 dark:border-[#27272A]"
+                    >
+                      <X className="size-4" aria-hidden />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <label className="block text-xs font-semibold uppercase tracking-wider text-ink/70">
+              Description technique *
+              <textarea
+                required
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Calibre, principe mécanique, usage et particularités…"
+                className={classeChamp}
+              />
+            </label>
+
+            {/* Datalist des meshName extraits du .glb */}
+            {maillagesDetectes.length > 0 && (
+              <datalist id="liste-mesh-detectes">
+                {maillagesDetectes.map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+            )}
+
+            {/* Pièces détachées — ajout progressif par blocs */}
+            <div className="border-t border-border-subtle pt-6 dark:border-[#27272A]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-serif text-xl font-bold text-ink">
+                    Nomenclature des pièces ({lignesPieces.length})
+                  </h3>
+                  <p className="text-xs text-ink/60">
+                    Ajoutez les pièces une par une dans l&apos;ordre de démontage (étape 1 → N).
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-4">
                 {lignesPieces.map((ligne, index) => (
-                  <tr key={ligne.id} className="align-top">
-                    <td className="w-40 px-3 py-3">
-                      <span className="mb-1 block font-mono text-[10px] text-ink/50">
-                        Étape {index + 1}
+                  <div
+                    key={ligne.id}
+                    className="rounded-xl border border-border-subtle bg-surface p-4 dark:border-[#27272A] dark:bg-[#09090B]/60"
+                  >
+                    {/* En-tête du bloc pièce */}
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2.5 dark:border-[#27272A]">
+                      <span className="font-mono text-xs font-bold uppercase tracking-wider text-accent">
+                        Pièce #{String(index + 1).padStart(2, '0')}
                       </span>
-                      <input
-                        type="text"
-                        required
-                        value={ligne.meshName}
-                        onChange={(e) => mettreAJourLigne(ligne.id, 'meshName', e.target.value)}
-                        placeholder="ex. canon"
-                        aria-label={`meshName étape ${index + 1}`}
-                        className="w-full border border-ink bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
-                      />
-                    </td>
 
-                    <td className="min-w-60 px-3 py-3">
-                      <input
-                        type="text"
-                        required
-                        value={ligne.nomPiece}
-                        onChange={(e) => mettreAJourLigne(ligne.id, 'nomPiece', e.target.value)}
-                        placeholder="Nom commercial de la pièce"
-                        aria-label={`Nom commercial étape ${index + 1}`}
-                        className="w-full border border-ink bg-paper px-2 py-1.5 text-xs font-medium outline-none focus:border-accent"
-                      />
-                      <input
-                        type="text"
-                        value={ligne.roleDescription}
-                        onChange={(e) => mettreAJourLigne(ligne.id, 'roleDescription', e.target.value)}
-                        placeholder="Rôle technique (ex. Guide le projectile…)"
-                        aria-label={`Rôle technique étape ${index + 1}`}
-                        className="mt-1.5 w-full border border-ink/40 bg-paper px-2 py-1 text-xs outline-none focus:border-accent"
-                      />
-                    </td>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={index === 0}
+                          onClick={() => deplacerLigne(index, -1)}
+                          title="Monter cette pièce"
+                          aria-label="Monter cette pièce"
+                          className="rounded-md border border-border-subtle p-1 text-ink/60 transition-colors hover:border-accent hover:text-accent disabled:opacity-30 dark:border-[#27272A]"
+                        >
+                          <ArrowUp className="size-3.5" aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={index === lignesPieces.length - 1}
+                          onClick={() => deplacerLigne(index, 1)}
+                          title="Descendre cette pièce"
+                          aria-label="Descendre cette pièce"
+                          className="rounded-md border border-border-subtle p-1 text-ink/60 transition-colors hover:border-accent hover:text-accent disabled:opacity-30 dark:border-[#27272A]"
+                        >
+                          <ArrowDown className="size-3.5" aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => retirerLigne(ligne.id)}
+                          title="Retirer cette pièce"
+                          aria-label="Retirer cette pièce"
+                          className="ml-1 rounded-md border border-border-subtle p-1 text-ink/60 transition-colors hover:border-red-600 hover:text-red-600 dark:border-[#27272A]"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden />
+                        </button>
+                      </div>
+                    </div>
 
-                    <td className="px-3 py-4 text-center">
-                      <input
-                        type="checkbox"
-                        checked={ligne.remplacable}
-                        onChange={(e) => mettreAJourLigne(ligne.id, 'remplacable', e.target.checked)}
-                        aria-label={`Pièce ${ligne.nomPiece || index + 1} remplaçable`}
-                        className="size-4 accent-accent"
-                      />
-                    </td>
+                    {/* Champs de la pièce */}
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink/65">
+                        Nom de la pièce *
+                        <input
+                          type="text"
+                          required
+                          value={ligne.nomPiece}
+                          onChange={(e) => mettreAJourLigne(ligne.id, 'nomPiece', e.target.value)}
+                          placeholder="Ex. Canon rayé 24&quot;"
+                          className={classeChamp}
+                        />
+                      </label>
 
-                    <td className="w-32 px-3 py-3">
-                      <input
-                        type="number"
-                        min={0}
-                        step={1000}
-                        value={ligne.prixUnitaire}
-                        onChange={(e) => mettreAJourLigne(ligne.id, 'prixUnitaire', e.target.value)}
-                        aria-label={`Prix unitaire étape ${index + 1}`}
-                        className="w-full border border-ink bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
-                      />
-                    </td>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink/65">
+                        meshName (.glb) *
+                        <input
+                          type="text"
+                          required
+                          list={maillagesDetectes.length > 0 ? 'liste-mesh-detectes' : undefined}
+                          value={ligne.meshName}
+                          onChange={(e) => mettreAJourLigne(ligne.id, 'meshName', e.target.value)}
+                          placeholder="Ex. canon"
+                          className={`${classeChamp} font-mono`}
+                        />
+                      </label>
 
-                    <td className="min-w-64 px-3 py-3">
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {(['x', 'y', 'z'] as const).map((axe) => (
-                          <label key={axe} className="flex items-center border border-ink bg-paper px-1.5 py-1">
-                            <span className="mr-1 font-mono text-[10px] font-bold uppercase text-ink/50">
-                              {axe}
-                            </span>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink/65">
+                        Prix unitaire (FCFA)
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={ligne.prixUnitaire}
+                          onChange={(e) =>
+                            mettreAJourLigne(ligne.id, 'prixUnitaire', e.target.value)
+                          }
+                          className={`${classeChamp} font-mono`}
+                        />
+                      </label>
+
+                      <div className="flex items-end pb-2">
+                        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink">
+                          <input
+                            type="checkbox"
+                            checked={ligne.remplacable}
+                            onChange={(e) =>
+                              mettreAJourLigne(ligne.id, 'remplacable', e.target.checked)
+                            }
+                            className="size-4 accent-accent"
+                          />
+                          Pièce remplaçable (vendue séparément)
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink/65">
+                        Rôle technique
+                        <input
+                          type="text"
+                          value={ligne.roleDescription}
+                          onChange={(e) =>
+                            mettreAJourLigne(ligne.id, 'roleDescription', e.target.value)
+                          }
+                          placeholder="Ex. Guide le projectile et assure la stabilité balistique."
+                          className={classeChamp}
+                        />
+                      </label>
+
+                      <div>
+                        <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink/65">
+                          Axe d&apos;éclatement (X / Y / Z)
+                        </span>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                          <div className="grid w-44 grid-cols-3 gap-1.5">
                             <input
                               type="number"
-                              step={0.1}
-                              value={ligne[axe]}
-                              onChange={(e) => mettreAJourLigne(ligne.id, axe, e.target.value)}
-                              className="w-full bg-transparent font-mono text-xs outline-none"
+                              step="0.1"
+                              value={ligne.x}
+                              onChange={(e) => mettreAJourLigne(ligne.id, 'x', e.target.value)}
+                              aria-label="Axe X"
+                              className="rounded-md border border-border-subtle bg-paper px-2 py-1.5 font-mono text-xs dark:border-[#27272A] dark:bg-[#09090B]"
                             />
-                          </label>
-                        ))}
-                      </div>
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={ligne.y}
+                              onChange={(e) => mettreAJourLigne(ligne.id, 'y', e.target.value)}
+                              aria-label="Axe Y"
+                              className="rounded-md border border-border-subtle bg-paper px-2 py-1.5 font-mono text-xs dark:border-[#27272A] dark:bg-[#09090B]"
+                            />
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={ligne.z}
+                              onChange={(e) => mettreAJourLigne(ligne.id, 'z', e.target.value)}
+                              aria-label="Axe Z"
+                              className="rounded-md border border-border-subtle bg-paper px-2 py-1.5 font-mono text-xs dark:border-[#27272A] dark:bg-[#09090B]"
+                            />
+                          </div>
 
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {PREREGLAGES_VECTEURS.map((p) => (
-                          <button
-                            key={p.libelle}
-                            type="button"
-                            onClick={() => appliquerPrereglage(ligne.id, p.vecteur)}
-                            className="border border-ink/40 px-1.5 py-0.5 text-[10px] font-medium transition-colors hover:border-accent hover:bg-accent hover:text-paper"
-                          >
-                            {p.libelle}
-                          </button>
-                        ))}
+                          <div className="flex flex-wrap gap-1">
+                            {PREREGLAGES_VECTEURS.map((p) => (
+                              <button
+                                key={p.libelle}
+                                type="button"
+                                onClick={() => appliquerPrereglage(ligne.id, p.vecteur)}
+                                className="rounded-md border border-border-subtle bg-paper px-2 py-1 text-[10px] font-medium text-ink/75 transition-colors hover:border-accent hover:bg-accent hover:text-white dark:border-[#27272A] dark:bg-[#09090B]"
+                              >
+                                {p.libelle}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       </div>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Bouton "+ Ajouter une pièce" juste en dessous */}
+                <button
+                  type="button"
+                  onClick={ajouterBlocPiece}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-accent/60 bg-accent/5 py-3 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent/10"
+                >
+                  <Plus className="size-4" aria-hidden />
+                  Ajouter une pièce
+                </button>
+              </div>
+            </div>
+
+            {/* Barre de soumission */}
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border-subtle pt-5 dark:border-[#27272A]">
+              <button
+                type="button"
+                onClick={fermerFormulaire}
+                className="rounded-lg border border-border-subtle px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:border-ink dark:border-[#27272A]"
+              >
+                Annuler / Fermer
+              </button>
+              <button
+                type="submit"
+                disabled={analyseEnCours || enregistrementEnCours}
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-dark disabled:opacity-50"
+              >
+                {enregistrementEnCours
+                  ? 'Enregistrement…'
+                  : armeEnEditionId
+                    ? 'Enregistrer les modifications'
+                    : "Publier l'arme dans le catalogue"}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {/* ---------------- Liste des armes existantes (affichée par défaut) ---------------- */}
+      <section aria-label="Liste des armes du catalogue" className="mt-8">
+        <div className="overflow-hidden rounded-2xl border border-border-subtle bg-paper dark:border-[#27272A] dark:bg-[#141416]">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-border-subtle bg-surface text-left text-[11px] uppercase tracking-wider text-ink/55 dark:border-[#27272A] dark:bg-[#09090B]">
+                  <th className="px-5 py-3.5">Arme</th>
+                  <th className="px-3 py-3.5">Catégorie</th>
+                  <th className="px-3 py-3.5">Statut</th>
+                  <th className="px-3 py-3.5">Modèle 3D</th>
+                  <th className="px-3 py-3.5 text-right">Prix de base</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle/70 dark:divide-[#27272A]/70">
+                {weapons.map((weapon) => (
+                  <tr key={weapon.id} className="align-middle">
+                    <td className="px-5 py-4">
+                      <p className="font-semibold text-ink">{weapon.nom}</p>
+                      <p className="font-mono text-xs text-ink/55">
+                        {weapon.reference} · {weapon.pieces.length} pièce
+                        {weapon.pieces.length > 1 ? 's' : ''}
+                      </p>
                     </td>
 
-                    <td className="px-2 py-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => retirerLigne(ligne.id)}
-                        disabled={lignesPieces.length <= 1}
-                        title="Supprimer cette ligne"
-                        aria-label={`Supprimer la pièce étape ${index + 1}`}
-                        className="inline-flex size-7 items-center justify-center border border-transparent text-ink/60 transition-colors hover:border-ink hover:bg-ink hover:text-paper disabled:pointer-events-none disabled:opacity-25"
+                    <td className="px-3 py-4">
+                      <span className="rounded-md border border-border-subtle bg-surface px-2.5 py-0.5 text-xs font-medium text-ink/80 dark:border-[#27272A] dark:bg-[#09090B]">
+                        {weapon.categorie}
+                      </span>
+                    </td>
+
+                    <td className="px-3 py-4">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          weapon.statut === 'Sur devis'
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                        }`}
                       >
-                        <Trash2 className="size-3.5" aria-hidden />
-                      </button>
+                        {weapon.statut}
+                      </span>
+                    </td>
+
+                    <td className="px-3 py-4 text-xs">
+                      {weapon.modelUrl ? (
+                        <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
+                          <FileBox className="size-3.5" aria-hidden />
+                          .glb actif
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 text-ink/50">
+                          <Box className="size-3.5" aria-hidden />
+                          Géométrie 3D
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-3 py-4 text-right font-mono text-xs font-semibold text-ink">
+                      {weapon.statut === 'Sur devis' ? 'Sur devis' : formaterPrix(weapon.prixBase)}
+                    </td>
+
+                    <td className="px-5 py-4 text-right">
+                      {idConfirmationSuppression === weapon.id ? (
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void confirmerSuppression(weapon.id)}
+                            className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                          >
+                            Confirmer
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIdConfirmationSuppression(null)}
+                            className="rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs font-medium text-ink dark:border-[#27272A]"
+                          >
+                            Annuler
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => chargerPourEdition(weapon)}
+                            title="Modifier la fiche"
+                            className="inline-flex items-center gap-1 rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A]"
+                          >
+                            <Pencil className="size-3.5" aria-hidden />
+                            Modifier
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void basculerStatutArme(weapon.id, weapon.statut)}
+                            title="Basculer Disponible / Sur devis"
+                            className="inline-flex items-center gap-1 rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A]"
+                          >
+                            <RefreshCw className="size-3.5" aria-hidden />
+                            Statut
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIdConfirmationSuppression(weapon.id)}
+                            title="Supprimer l'arme"
+                            aria-label={`Supprimer ${weapon.nom}`}
+                            className="rounded-lg border border-border-subtle p-1.5 text-ink/55 transition-colors hover:border-red-600 hover:text-red-600 dark:border-[#27272A]"
+                          >
+                            <Trash2 className="size-3.5" aria-hidden />
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-ink bg-[#FAFAFA] px-6 py-4">
-            <div className="text-xs">
-              {erreurFormulaire && (
-                <p role="alert" className="font-medium text-accent-dark">
-                  {erreurFormulaire}
-                </p>
-              )}
-              {succesFormulaire && (
-                <p role="status" className="flex items-center gap-2 font-medium text-ink">
-                  <CheckCircle2 className="size-4 text-accent-dark" aria-hidden />
-                  {succesFormulaire}
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {armeEnEditionId && (
-                <button
-                  type="button"
-                  onClick={reinitialiserFormulaire}
-                  className="border border-ink bg-paper px-4 py-2.5 text-sm font-medium transition-colors hover:bg-ink hover:text-paper"
-                >
-                  Annuler
-                </button>
-              )}
-              <button
-                type="submit"
-                disabled={analyseEnCours || enregistrementEnCours}
-                className="inline-flex items-center gap-2 bg-accent px-6 py-2.5 text-sm font-semibold text-paper transition-colors hover:bg-accent-dark disabled:opacity-40"
-              >
-                {armeEnEditionId
-                  ? 'Enregistrer les modifications'
-                  : 'Enregistrer l’arme dans le catalogue'}
-              </button>
-            </div>
-          </div>
-        </section>
-      </form>
-
-      {/* ---------------- Section 3 : Gestion du catalogue existant ---------------- */}
-      <section aria-label="Catalogue existant" className="mt-12 border border-ink bg-paper">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink px-6 py-4">
-          <h2 className="font-serif text-2xl font-semibold">3. Catalogue existant</h2>
-          <span className="font-mono text-xs text-ink/60">
-            {weapons.length} arme{weapons.length > 1 ? 's' : ''} référencée{weapons.length > 1 ? 's' : ''}
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-ink bg-[#FAFAFA] text-[11px] uppercase tracking-wider text-ink/70">
-                <th scope="col" className="px-4 py-2.5 font-semibold">
-                  Arme
-                </th>
-                <th scope="col" className="px-3 py-2.5 font-semibold">
-                  Catégorie
-                </th>
-                <th scope="col" className="px-3 py-2.5 font-semibold">
-                  Modèle 3D
-                </th>
-                <th scope="col" className="px-3 py-2.5 text-right font-semibold">
-                  Prix de base
-                </th>
-                <th scope="col" className="px-3 py-2.5 font-semibold">
-                  Statut
-                </th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink/20">
-              {weapons.map((weapon) => {
-                const surDevis = weapon.statut === 'Sur devis';
-                const enConfirmation = idConfirmationSuppression === weapon.id;
-
-                return (
-                  <tr key={weapon.id} className="hover:bg-[#FAFAFA]">
-                    <td className="px-4 py-3.5">
-                      <p className="font-mono text-xs text-ink/60">{weapon.reference}</p>
-                      <p className="font-semibold">{weapon.nom}</p>
-                      <p className="text-xs text-ink/60">{weapon.pieces.length} pièces</p>
-                    </td>
-
-                    <td className="px-3 py-3.5">
-                      <span className="border border-ink px-2 py-0.5 text-[11px] font-medium uppercase tracking-widest">
-                        {weapon.categorie}
-                      </span>
-                    </td>
-
-                    <td className="px-3 py-3.5 text-xs text-ink/70">
-                      {weapon.modelUrl ? (
-                        <span className="font-mono text-accent-dark">Fichier .glb</span>
-                      ) : (
-                        <span>Procédural</span>
-                      )}
-                    </td>
-
-                    <td className="whitespace-nowrap px-3 py-3.5 text-right font-mono text-xs font-semibold">
-                      {formaterPrix(weapon.prixBase)}
-                    </td>
-
-                    <td className="px-3 py-3.5">
-                      <button
-                        type="button"
-                        onClick={() => basculerStatutArme(weapon.id, weapon.statut)}
-                        title="Cliquer pour basculer Disponible / Sur devis"
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-widest text-paper transition-opacity hover:opacity-85 ${
-                          surDevis ? 'bg-ink' : 'bg-accent'
-                        }`}
-                      >
-                        <RefreshCw className="size-3" aria-hidden />
-                        {weapon.statut}
-                      </button>
-                    </td>
-
-                    <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => chargerPourEdition(weapon)}
-                          className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                            armeEnEditionId === weapon.id
-                              ? 'border-accent bg-accent text-paper'
-                              : 'border-ink hover:bg-ink hover:text-paper'
-                          }`}
-                        >
-                          <Pencil className="size-3.5" aria-hidden />
-                          Modifier
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => onNavigate({ page: 'produit', weaponId: weapon.id })}
-                          className="inline-flex items-center gap-1.5 border border-ink px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-ink hover:text-paper"
-                        >
-                          <Box className="size-3.5" aria-hidden />
-                          Voir 3D
-                        </button>
-
-                        {enConfirmation ? (
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => confirmerSuppression(weapon.id)}
-                              className="bg-ink px-2.5 py-1.5 text-xs font-semibold text-paper hover:bg-accent"
-                            >
-                              Confirmer
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setIdConfirmationSuppression(null)}
-                              className="border border-ink px-2 py-1.5 text-xs hover:bg-[#FAFAFA]"
-                            >
-                              Annuler
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setIdConfirmationSuppression(weapon.id)}
-                            aria-label={`Supprimer ${weapon.nom}`}
-                            title="Supprimer du catalogue"
-                            className="inline-flex size-8 items-center justify-center border border-ink text-ink/70 transition-colors hover:bg-ink hover:text-paper"
-                          >
-                            <Trash2 className="size-3.5" aria-hidden />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
         </div>
       </section>
     </div>
