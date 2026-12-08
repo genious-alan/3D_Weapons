@@ -49,3 +49,41 @@
     border-color: #0a0a0a;
   }
 }
+
+/* ---------------------------------------------------------------
+   Impression / Export PDF de la feuille de devis uniquement
+   --------------------------------------------------------------- */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #0a0a0a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Masque la navigation globale, le pied de page du site et les contrôles d'interface */
+  body header,
+  body > #root > div > footer,
+  .no-print {
+    display: none !important;
+  }
+
+  main,
+  main > div {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  .quote-sheet {
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+}
