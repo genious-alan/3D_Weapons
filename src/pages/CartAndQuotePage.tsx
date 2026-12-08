@@ -484,7 +484,7 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
 
       {/* Section 2 : Aperçu officiel du devis (zone imprimable) */}
       {devisActif && (
-        <section ref={sectionApercu} aria-label="Aperçu du devis officiel" className="mt-12">
+        <section ref={sectionApercu} aria-label="Aperçu du devis officiel" className="mt-12 scroll-mt-24">
           <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-ink pb-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent-dark">

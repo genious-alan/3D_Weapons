@@ -1,8 +1,29 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
-import { Bounds, Grid, Html, OrbitControls } from '@react-three/drei';
-import type * as THREE from 'three';
-import { AlertTriangle } from 'lucide-react';
+import { Bounds, Grid, OrbitControls } from '@react-three/drei';
+import * as THREE from 'three';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Box,
+  Crosshair,
+  Layers,
+  Minus,
+  Plus,
+  RotateCcw,
+} from 'lucide-react';
+import { useTheme } from '../context/useTheme';
 import type { Weapon, WeaponPart } from '../types/domain';
 import { GlbWeapon } from './viewer/GlbWeapon';
 import { ModelErrorBoundary } from './viewer/ModelErrorBoundary';
@@ -10,7 +31,7 @@ import { ProceduralWeapon } from './viewer/ProceduralWeapon';
 import { useExplodeAnimation } from './viewer/useExplodeAnimation';
 
 /* ---------------------------------------------------------------
-   Visualiseur 3D interactif avec cinématique d'éclatement.
+   Visualiseur 3D interactif plein cadre + capsule de contrôle.
    --------------------------------------------------------------- */
 
 export interface WeaponViewer3DProps {
@@ -24,21 +45,18 @@ export interface WeaponViewer3DProps {
   className?: string;
 }
 
-/** Seuil (px) au-delà duquel un clic est considéré comme une rotation. */
 const SEUIL_GLISSEMENT = 4;
 
 /** Remonte la hiérarchie pour retrouver la pièce portant le maillage touché. */
-function trouverPiece(objet: THREE.Object3D, parMesh: Map<string, WeaponPart>): WeaponPart | null {
+function trouverPiece(objet: THREE.Object3D | null, parMesh: Map<string, WeaponPart>): WeaponPart | undefined {
   let courant: THREE.Object3D | null = objet;
   while (courant) {
     const piece = parMesh.get(courant.name);
     if (piece) return piece;
     courant = courant.parent;
   }
-  return null;
+  return undefined;
 }
-
-/* ---------------- Assemblage animé ---------------- */
 
 interface AssemblageProps {
   pieces: WeaponPart[];
@@ -52,50 +70,39 @@ interface AssemblageProps {
 function Assemblage({ pieces, etape, meshActif, onSelectPart, onResolution, children }: AssemblageProps) {
   const racine = useRef<THREE.Group>(null);
   const [meshSurvole, setMeshSurvole] = useState<string | null>(null);
+
   const parMesh = useMemo(() => new Map(pieces.map((p) => [p.meshName, p])), [pieces]);
 
   useExplodeAnimation({ racine, pieces, etape, meshActif, meshSurvole, onResolution });
 
-  // Restaure le curseur si le visualiseur est démonté pendant un survol.
-  useEffect(() => () => {
-    document.body.style.cursor = 'auto';
-  }, []);
+  useEffect(() => {
+    document.body.style.cursor = meshSurvole ? 'pointer' : 'auto';
+    return () => {
+      document.body.style.cursor = 'auto';
+    };
+  }, [meshSurvole]);
 
   const auSurvol = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
-    const nom = trouverPiece(e.object, parMesh)?.meshName ?? null;
-    if (nom !== meshSurvole) setMeshSurvole(nom);
-    document.body.style.cursor = nom ? 'pointer' : 'auto';
+    const piece = trouverPiece(e.object, parMesh);
+    setMeshSurvole(piece ? piece.meshName : null);
   };
 
-  const finSurvol = () => {
-    setMeshSurvole(null);
-    document.body.style.cursor = 'auto';
-  };
+  const finSurvol = () => setMeshSurvole(null);
 
   const auClic = (e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation();
     if (e.delta > SEUIL_GLISSEMENT) return;
+    e.stopPropagation();
     const piece = trouverPiece(e.object, parMesh);
     if (piece) onSelectPart(piece);
   };
 
   return (
-    <Bounds fit clip observe margin={1.5}>
+    <Bounds fit clip observe margin={1.45}>
       <group ref={racine} onPointerMove={auSurvol} onPointerOut={finSurvol} onClick={auClic}>
         {children}
       </group>
     </Bounds>
-  );
-}
-
-function Chargement() {
-  return (
-    <Html center>
-      <p className="whitespace-nowrap border border-ink bg-paper px-3 py-1.5 text-xs font-medium">
-        Chargement du modèle 3D…
-      </p>
-    </Html>
   );
 }
 
@@ -109,11 +116,12 @@ export function WeaponViewer3D({
   selectedPartId = null,
   className = '',
 }: WeaponViewer3DProps) {
+  const { theme } = useTheme();
   const { pieces, modelUrl } = weapon;
   const nombrePieces = pieces.length;
   const etape = Math.min(Math.max(currentStep, 0), nombrePieces);
 
-  // L'erreur est rattachée à l'URL fautive : elle disparaît si le modèle change.
+  const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
   const [erreur, setErreur] = useState<{ url: string; message: string } | null>(null);
   const erreurModele = erreur && erreur.url === modelUrl ? erreur.message : null;
   const [manquants, setManquants] = useState<string[]>([]);
@@ -121,6 +129,11 @@ export function WeaponViewer3D({
   const pieceEtape = etape > 0 ? pieces[etape - 1] : undefined;
   const pieceSelectionnee = pieces.find((p) => p.id === selectedPartId);
   const pieceActive = pieceSelectionnee ?? pieceEtape ?? null;
+
+  const estNuit = theme === 'dark';
+  const couleurFond = estNuit ? '#141416' : '#FAFAFA';
+  const couleurGrille = estNuit ? '#27272A' : '#E5E5E5';
+  const couleurSection = estNuit ? '#3F3F46' : '#D4D4D4';
 
   const auResolution = useCallback((liste: string[]) => {
     setManquants((precedent) => (precedent.join('|') === liste.join('|') ? precedent : liste));
@@ -132,6 +145,21 @@ export function WeaponViewer3D({
     else if (e.key === 'Escape' || e.key === 'Home') onStepChange(0);
     else return;
     e.preventDefault();
+  };
+
+  const ajusterZoom = (facteur: number) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const camera = controls.object;
+    const offset = new THREE.Vector3().subVectors(camera.position, controls.target);
+    const nouvelleDistance = THREE.MathUtils.clamp(offset.length() * facteur, 1.4, 11);
+    offset.setLength(nouvelleDistance);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  };
+
+  const recentrerCamera = () => {
+    controlsRef.current?.reset();
   };
 
   const proprietesAssemblage = {
@@ -148,20 +176,22 @@ export function WeaponViewer3D({
     </Assemblage>
   );
 
+  const pourcentage = nombrePieces > 0 ? (etape / nombrePieces) * 100 : 0;
+
   return (
     <div
       tabIndex={0}
       onKeyDown={auClavier}
       aria-label={`Visualiseur 3D de ${weapon.nom}. Flèches gauche et droite pour changer d'étape.`}
-      className={`relative h-full min-h-[420px] w-full overflow-hidden border border-ink bg-[#FAFAFA] outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
+      className={`relative h-full min-h-[520px] w-full overflow-hidden rounded-2xl border border-border-subtle bg-surface outline-none focus-visible:ring-2 focus-visible:ring-accent dark:border-[#27272A] ${className}`}
     >
-      <Canvas key={weapon.id} dpr={[1, 2]} camera={{ position: [3.5, 2, 4.5], fov: 40 }}>
-        <color attach="background" args={['#FAFAFA']} />
+      <Canvas key={weapon.id} dpr={[1, 2]} camera={{ position: [3.5, 1.8, 4.4], fov: 38 }}>
+        <color attach="background" args={[couleurFond]} />
 
         {/* Éclairage studio */}
-        <ambientLight intensity={0.7} />
-        <directionalLight position={[5, 8, 5]} intensity={1.6} />
-        <directionalLight position={[-4, 3, -3]} intensity={0.5} />
+        <ambientLight intensity={estNuit ? 0.9 : 0.75} />
+        <directionalLight position={[5, 8, 5]} intensity={1.7} />
+        <directionalLight position={[-4, 3, -3]} intensity={0.6} />
 
         {modelUrl ? (
           <ModelErrorBoundary
@@ -169,7 +199,7 @@ export function WeaponViewer3D({
             fallback={secours}
             onError={(e) => setErreur({ url: modelUrl, message: e.message || 'Fichier illisible.' })}
           >
-            <Suspense fallback={<Chargement />}>
+            <Suspense fallback={null}>
               <Assemblage {...proprietesAssemblage}>
                 <GlbWeapon url={modelUrl} />
               </Assemblage>
@@ -186,47 +216,180 @@ export function WeaponViewer3D({
           sectionSize={1}
           cellThickness={0.6}
           sectionThickness={1}
-          cellColor="#E5E5E5"
-          sectionColor="#D4D4D4"
+          cellColor={couleurGrille}
+          sectionColor={couleurSection}
           fadeDistance={18}
           fadeStrength={1.5}
         />
 
         <OrbitControls
+          ref={controlsRef}
           makeDefault
           enableDamping
           dampingFactor={0.08}
-          minDistance={1.2}
-          maxDistance={12}
+          minDistance={1.4}
+          maxDistance={11}
           maxPolarAngle={Math.PI / 2 + 0.35}
         />
       </Canvas>
 
-      {/* Indicateur d'étape */}
-      <div className="pointer-events-none absolute left-3 top-3 border border-ink bg-paper px-3 py-2">
-        <p className="text-[11px] font-semibold uppercase tracking-widest text-ink/60">
-          Étape {etape} / {nombrePieces}
-        </p>
-        <p className="text-sm font-medium">
-          {pieceEtape ? pieceEtape.nomPiece : 'Arme assemblée'}
-        </p>
+      {/* Badge haut gauche : 3D View • 360° Rotation */}
+      <div className="pointer-events-none absolute left-4 top-4 z-10 inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-paper/90 px-3 py-1.5 text-xs font-medium text-ink shadow-xs backdrop-blur-xs dark:border-[#27272A] dark:bg-[#09090B]/90">
+        <Box className="size-3.5 text-accent" aria-hidden />
+        <span>3D View • 360° Rotation</span>
       </div>
 
-      {/* Alertes de chargement */}
+      {/* Contrôles discrets caméra / vue éclatée / zoom à droite */}
+      <div className="absolute right-4 top-4 z-10 flex flex-col items-end gap-2">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onStepChange(etape === nombrePieces ? 0 : nombrePieces)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium shadow-xs backdrop-blur-xs transition-colors ${
+              etape === nombrePieces && nombrePieces > 0
+                ? 'border-accent bg-accent text-white'
+                : 'border-border-subtle bg-paper/90 text-ink hover:border-accent hover:text-accent dark:border-[#27272A] dark:bg-[#09090B]/90'
+            }`}
+          >
+            <Layers className="size-3.5" aria-hidden />
+            {etape === nombrePieces && nombrePieces > 0 ? 'Vue Assemblée' : 'Vue Éclatée'}
+          </button>
+
+          <button
+            type="button"
+            onClick={recentrerCamera}
+            aria-label="Recentrer la caméra"
+            title="Recentrer la caméra"
+            className="flex size-8 items-center justify-center rounded-lg border border-border-subtle bg-paper/90 text-ink shadow-xs backdrop-blur-xs transition-colors hover:border-accent hover:text-accent dark:border-[#27272A] dark:bg-[#09090B]/90"
+          >
+            <Crosshair className="size-4" aria-hidden />
+          </button>
+        </div>
+
+        <div className="flex flex-col overflow-hidden rounded-lg border border-border-subtle bg-paper/90 shadow-xs backdrop-blur-xs dark:border-[#27272A] dark:bg-[#09090B]/90">
+          <button
+            type="button"
+            onClick={() => ajusterZoom(0.8)}
+            aria-label="Zoom avant"
+            title="Zoom avant"
+            className="flex size-8 items-center justify-center border-b border-border-subtle text-ink transition-colors hover:text-accent dark:border-[#27272A]"
+          >
+            <Plus className="size-4" aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => ajusterZoom(1.25)}
+            aria-label="Zoom arrière"
+            title="Zoom arrière"
+            className="flex size-8 items-center justify-center text-ink transition-colors hover:text-accent"
+          >
+            <Minus className="size-4" aria-hidden />
+          </button>
+        </div>
+      </div>
+
+      {/* Alertes éventuelles de chargement .glb */}
       {(erreurModele || manquants.length > 0) && (
-        <div className="absolute right-3 top-3 flex max-w-xs gap-2 border border-ink bg-paper px-3 py-2 text-xs">
-          <AlertTriangle className="size-4 shrink-0 text-accent-dark" aria-hidden />
+        <div className="absolute left-4 top-16 z-10 flex max-w-xs items-start gap-2 rounded-lg border border-amber-500/40 bg-paper/95 px-3 py-2 text-xs text-ink shadow-xs dark:bg-[#09090B]/95">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden />
           <p>
             {erreurModele
-              ? 'Modèle 3D indisponible : affichage d\'une géométrie de substitution.'
-              : `Maillages introuvables dans le modèle : ${manquants.join(', ')}.`}
+              ? 'Modèle .glb indisponible : géométrie de substitution affichée.'
+              : `Maillages non détectés dans le .glb : ${manquants.join(', ')}.`}
           </p>
         </div>
       )}
 
-      <p className="pointer-events-none absolute bottom-3 left-3 text-[11px] text-ink/50">
-        Glisser : rotation · Molette : zoom · Clic : sélectionner · ← → : étapes
-      </p>
+      {/* Capsule flottante sombre en bas de la scène 3D */}
+      <div className="absolute inset-x-3 bottom-4 z-10 flex justify-center sm:inset-x-6">
+        <div className="flex w-full max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#141416]/95 px-4 py-3 text-white shadow-2xl backdrop-blur-md sm:flex-nowrap sm:gap-5 sm:px-5">
+          {/* Bouton rond orange : Pièce précédente */}
+          <div className="flex flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onStepChange(etape - 1)}
+              disabled={etape === 0}
+              aria-label="Pièce précédente"
+              className="flex size-9 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <ArrowLeft className="size-4" aria-hidden />
+            </button>
+            <span className="hidden text-[10px] text-white/65 sm:block">Pièce précédente</span>
+          </div>
+
+          {/* Centre : Étape X / N + barre de progression à points orange */}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-center text-xs font-medium text-white">
+              Étape {etape} / {nombrePieces} —{' '}
+              <span className="text-accent">
+                {pieceActive ? pieceActive.nomPiece : 'Arme assemblée'}
+              </span>
+            </p>
+
+            <div className="relative mt-2.5 flex items-center justify-between">
+              {/* Piste grise */}
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-white/15" />
+              {/* Piste active orange */}
+              <div
+                className="pointer-events-none absolute left-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-accent transition-all duration-300"
+                style={{ width: `${pourcentage}%` }}
+              />
+
+              {pieces.map((piece, index) => {
+                const numero = index + 1;
+                const atteint = numero <= etape;
+                const courant = numero === etape;
+                return (
+                  <button
+                    key={piece.id}
+                    type="button"
+                    onClick={() => onStepChange(numero)}
+                    title={`Étape ${numero} : ${piece.nomPiece}`}
+                    aria-label={`Aller à l'étape ${numero} : ${piece.nomPiece}`}
+                    className={`relative z-10 rounded-full transition-all ${
+                      courant
+                        ? 'size-3 bg-accent ring-4 ring-accent/30'
+                        : atteint
+                          ? 'size-2 bg-accent'
+                          : 'size-2 bg-white/30 hover:bg-white/60'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Bouton rond orange : Pièce suivante */}
+          <div className="flex flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onStepChange(etape + 1)}
+              disabled={etape >= nombrePieces}
+              aria-label="Pièce suivante"
+              className="flex size-9 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <ArrowRight className="size-4" aria-hidden />
+            </button>
+            <span className="hidden text-[10px] text-white/65 sm:block">Pièce suivante</span>
+          </div>
+
+          {/* Bouton rond : Réinitialiser */}
+          <div className="flex flex-col items-center gap-1 border-l border-white/10 pl-3 sm:pl-4">
+            <button
+              type="button"
+              onClick={() => {
+                onStepChange(0);
+                recentrerCamera();
+              }}
+              aria-label="Réinitialiser la vue et le démontage"
+              className="flex size-9 items-center justify-center rounded-full bg-white text-[#0A0A0A] transition-colors hover:bg-white/85"
+            >
+              <RotateCcw className="size-4" aria-hidden />
+            </button>
+            <span className="hidden text-[10px] text-white/65 sm:block">Réinitialiser</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
