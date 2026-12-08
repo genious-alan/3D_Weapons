@@ -43,7 +43,7 @@ function App() {
   };
 
   return (
-    <div className="flex min-h-svh flex-col bg-paper text-ink">
+    <div className="flex min-h-svh flex-col overflow-x-hidden bg-paper text-ink">
       <Navbar route={routeEffective} onNavigate={naviguer} />
       <ToastContainer />
       <main className="flex-1">{renduPage()}</main>

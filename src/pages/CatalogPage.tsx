@@ -80,21 +80,21 @@ export function CatalogPage({ onNavigate }: CatalogPageProps) {
           backgroundSize: '36px 36px',
         }}
       >
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-14 lg:grid-cols-[1.05fr_1.15fr] lg:py-20">
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[1.05fr_1.15fr] lg:py-20">
           <div>
-            <h1 className="font-serif text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[54px]">
+            <h1 className="font-serif text-3xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[54px]">
               L&apos;armurerie interactive de précision.
             </h1>
 
-            <p className="mt-5 max-w-lg text-base leading-relaxed text-ink/70 sm:text-lg">
+            <p className="mt-4 max-w-lg text-sm leading-relaxed text-ink/70 sm:mt-5 sm:text-lg">
               Explorez, configurez, demandez votre devis.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8">
               <button
                 type="button"
                 onClick={defilerVersCatalogue}
-                className="inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-dark"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-dark"
               >
                 Explorer le catalogue
                 <ArrowRight className="size-4" aria-hidden />
@@ -113,10 +113,10 @@ export function CatalogPage({ onNavigate }: CatalogPageProps) {
       <section
         ref={sectionGammes}
         id="catalogue-armes"
-        className="mx-auto max-w-7xl scroll-mt-24 px-6 py-12"
+        className="mx-auto max-w-7xl scroll-mt-24 px-4 py-10 sm:px-6 sm:py-12"
       >
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+          <div className="min-w-0">
             <h2 className="font-serif text-3xl font-bold tracking-tight sm:text-4xl">
               Catalogue d&apos;armes
             </h2>
@@ -124,7 +124,7 @@ export function CatalogPage({ onNavigate }: CatalogPageProps) {
             <div
               role="group"
               aria-label="Filtrer le catalogue"
-              className="mt-4 flex flex-wrap items-center gap-2"
+              className="mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1.5 sm:flex-wrap sm:overflow-visible sm:pb-0"
             >
               {FILTRES.map((f) => {
                 const actif = f === filtre;
@@ -134,7 +134,7 @@ export function CatalogPage({ onNavigate }: CatalogPageProps) {
                     type="button"
                     onClick={() => setFiltre(f)}
                     aria-pressed={actif}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-all ${
+                    className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-all ${
                       actif
                         ? 'border-ink bg-ink text-paper ring-2 ring-accent/40'
                         : 'border-border-subtle bg-paper text-ink/80 hover:border-accent hover:text-accent dark:border-[#27272A]'
@@ -162,7 +162,7 @@ export function CatalogPage({ onNavigate }: CatalogPageProps) {
               value={recherche}
               onChange={(e) => setRecherche(e.target.value)}
               placeholder="Rechercher un modèle ou réf.…"
-              className="w-full rounded-lg border border-border-subtle bg-paper py-2 pl-9 pr-9 text-sm outline-none transition-colors placeholder:text-ink/40 focus:border-accent dark:border-[#27272A]"
+              className="min-h-10 w-full rounded-lg border border-border-subtle bg-paper py-2 pl-9 pr-9 text-sm outline-none transition-colors placeholder:text-ink/40 focus:border-accent dark:border-[#27272A]"
             />
             {recherche && (
               <button
@@ -179,7 +179,7 @@ export function CatalogPage({ onNavigate }: CatalogPageProps) {
 
         {/* Grille produits */}
         {resultats.length > 0 ? (
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {resultats.map((weapon) => (
               <WeaponCard
                 key={weapon.id}

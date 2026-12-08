@@ -183,9 +183,10 @@ export function WeaponViewer3D({
       tabIndex={0}
       onKeyDown={auClavier}
       aria-label={`Visualiseur 3D de ${weapon.nom}. Flèches gauche et droite pour changer d'étape.`}
-      className={`relative h-full min-h-[520px] w-full overflow-hidden rounded-2xl border border-border-subtle bg-surface outline-none focus-visible:ring-2 focus-visible:ring-accent dark:border-[#27272A] ${className}`}
+      className={`relative h-full w-full overflow-hidden rounded-2xl border border-border-subtle bg-surface outline-none focus-visible:ring-2 focus-visible:ring-accent dark:border-[#27272A] ${className}`}
     >
-      <Canvas key={weapon.id} dpr={[1, 2]} camera={{ position: [3.5, 1.8, 4.4], fov: 38 }}>
+      <div className="h-full w-full touch-none">
+        <Canvas key={weapon.id} dpr={[1, 2]} camera={{ position: [3.5, 1.8, 4.4], fov: 38 }}>
         <color attach="background" args={[couleurFond]} />
 
         {/* Éclairage studio */}
@@ -232,27 +233,30 @@ export function WeaponViewer3D({
           maxPolarAngle={Math.PI / 2 + 0.35}
         />
       </Canvas>
+      </div>
 
       {/* Badge haut gauche : 3D View • 360° Rotation */}
-      <div className="pointer-events-none absolute left-4 top-4 z-10 inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-paper/90 px-3 py-1.5 text-xs font-medium text-ink shadow-xs backdrop-blur-xs dark:border-[#27272A] dark:bg-[#09090B]/90">
+      <div className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-paper/90 px-2.5 py-1 text-[11px] font-medium text-ink shadow-xs backdrop-blur-xs sm:left-4 sm:top-4 sm:gap-2 sm:px-3 sm:py-1.5 sm:text-xs dark:border-[#27272A] dark:bg-[#09090B]/90">
         <Box className="size-3.5 text-accent" aria-hidden />
-        <span>3D View • 360° Rotation</span>
+        <span>3D View • 360°</span>
       </div>
 
       {/* Contrôles discrets caméra / vue éclatée / zoom à droite */}
-      <div className="absolute right-4 top-4 z-10 flex flex-col items-end gap-2">
-        <div className="flex items-center gap-2">
+      <div className="absolute right-3 top-3 z-10 flex flex-col items-end gap-2 sm:right-4 sm:top-4">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => onStepChange(etape === nombrePieces ? 0 : nombrePieces)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium shadow-xs backdrop-blur-xs transition-colors ${
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium shadow-xs backdrop-blur-xs transition-colors sm:px-3 sm:text-xs ${
               etape === nombrePieces && nombrePieces > 0
                 ? 'border-accent bg-accent text-white'
                 : 'border-border-subtle bg-paper/90 text-ink hover:border-accent hover:text-accent dark:border-[#27272A] dark:bg-[#09090B]/90'
             }`}
           >
             <Layers className="size-3.5" aria-hidden />
-            {etape === nombrePieces && nombrePieces > 0 ? 'Vue Assemblée' : 'Vue Éclatée'}
+            <span className="hidden sm:inline">
+              {etape === nombrePieces && nombrePieces > 0 ? 'Vue Assemblée' : 'Vue Éclatée'}
+            </span>
           </button>
 
           <button
@@ -260,7 +264,7 @@ export function WeaponViewer3D({
             onClick={recentrerCamera}
             aria-label="Recentrer la caméra"
             title="Recentrer la caméra"
-            className="flex size-8 items-center justify-center rounded-lg border border-border-subtle bg-paper/90 text-ink shadow-xs backdrop-blur-xs transition-colors hover:border-accent hover:text-accent dark:border-[#27272A] dark:bg-[#09090B]/90"
+            className="flex size-9 items-center justify-center rounded-lg border border-border-subtle bg-paper/90 text-ink shadow-xs backdrop-blur-xs transition-colors hover:border-accent hover:text-accent dark:border-[#27272A] dark:bg-[#09090B]/90"
           >
             <Crosshair className="size-4" aria-hidden />
           </button>
@@ -272,7 +276,7 @@ export function WeaponViewer3D({
             onClick={() => ajusterZoom(0.8)}
             aria-label="Zoom avant"
             title="Zoom avant"
-            className="flex size-8 items-center justify-center border-b border-border-subtle text-ink transition-colors hover:text-accent dark:border-[#27272A]"
+            className="flex size-9 items-center justify-center border-b border-border-subtle text-ink transition-colors hover:text-accent dark:border-[#27272A]"
           >
             <Plus className="size-4" aria-hidden />
           </button>
@@ -281,7 +285,7 @@ export function WeaponViewer3D({
             onClick={() => ajusterZoom(1.25)}
             aria-label="Zoom arrière"
             title="Zoom arrière"
-            className="flex size-8 items-center justify-center text-ink transition-colors hover:text-accent"
+            className="flex size-9 items-center justify-center text-ink transition-colors hover:text-accent"
           >
             <Minus className="size-4" aria-hidden />
           </button>
@@ -300,17 +304,17 @@ export function WeaponViewer3D({
         </div>
       )}
 
-      {/* Capsule flottante sombre en bas de la scène 3D */}
-      <div className="absolute inset-x-3 bottom-4 z-10 flex justify-center sm:inset-x-6">
-        <div className="flex w-full max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#141416]/95 px-4 py-3 text-white shadow-2xl backdrop-blur-md sm:flex-nowrap sm:gap-5 sm:px-5">
+      {/* Capsule flottante sombre en bas de la scène 3D (compacte sur mobile) */}
+      <div className="absolute inset-x-2.5 bottom-3 z-10 flex justify-center sm:inset-x-6 sm:bottom-4">
+        <div className="flex w-full max-w-2xl flex-nowrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#141416]/95 px-2.5 py-2.5 text-white shadow-2xl backdrop-blur-md sm:gap-5 sm:px-5 sm:py-3">
           {/* Bouton rond orange : Pièce précédente */}
-          <div className="flex flex-col items-center gap-1">
+          <div className="flex shrink-0 flex-col items-center gap-1">
             <button
               type="button"
               onClick={() => onStepChange(etape - 1)}
               disabled={etape === 0}
               aria-label="Pièce précédente"
-              className="flex size-9 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex size-10 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-30 sm:size-9"
             >
               <ArrowLeft className="size-4" aria-hidden />
             </button>
@@ -318,15 +322,15 @@ export function WeaponViewer3D({
           </div>
 
           {/* Centre : Étape X / N + barre de progression à points orange */}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-center text-xs font-medium text-white">
-              Étape {etape} / {nombrePieces} —{' '}
+          <div className="min-w-0 flex-1 px-1">
+            <p className="truncate text-center text-[11px] font-medium text-white sm:text-xs">
+              Étape {etape}/{nombrePieces} —{' '}
               <span className="text-accent">
-                {pieceActive ? pieceActive.nomPiece : 'Arme assemblée'}
+                {pieceActive ? pieceActive.nomPiece : 'Assemblé'}
               </span>
             </p>
 
-            <div className="relative mt-2.5 flex items-center justify-between">
+            <div className="relative mt-2 flex items-center justify-between">
               {/* Piste grise */}
               <div className="pointer-events-none absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-white/15" />
               {/* Piste active orange */}
@@ -360,13 +364,13 @@ export function WeaponViewer3D({
           </div>
 
           {/* Bouton rond orange : Pièce suivante */}
-          <div className="flex flex-col items-center gap-1">
+          <div className="flex shrink-0 flex-col items-center gap-1">
             <button
               type="button"
               onClick={() => onStepChange(etape + 1)}
               disabled={etape >= nombrePieces}
               aria-label="Pièce suivante"
-              className="flex size-9 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex size-10 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-30 sm:size-9"
             >
               <ArrowRight className="size-4" aria-hidden />
             </button>
@@ -374,7 +378,7 @@ export function WeaponViewer3D({
           </div>
 
           {/* Bouton rond : Réinitialiser */}
-          <div className="flex flex-col items-center gap-1 border-l border-white/10 pl-3 sm:pl-4">
+          <div className="flex shrink-0 flex-col items-center gap-1 border-l border-white/10 pl-2 sm:pl-4">
             <button
               type="button"
               onClick={() => {
@@ -382,7 +386,7 @@ export function WeaponViewer3D({
                 recentrerCamera();
               }}
               aria-label="Réinitialiser la vue et le démontage"
-              className="flex size-9 items-center justify-center rounded-full bg-white text-[#0A0A0A] transition-colors hover:bg-white/85"
+              className="flex size-10 items-center justify-center rounded-full bg-white text-[#0A0A0A] transition-colors hover:bg-white/85 sm:size-9"
             >
               <RotateCcw className="size-4" aria-hidden />
             </button>

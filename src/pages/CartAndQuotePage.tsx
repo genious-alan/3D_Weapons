@@ -255,13 +255,13 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       {/* En-tête de page */}
-      <div className="no-print mb-8">
+      <div className="no-print mb-6 sm:mb-8">
         <button
           type="button"
           onClick={() => onNavigate({ page: 'catalogue' })}
-          className="mb-5 inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-paper px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A]"
+          className="mb-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border-subtle bg-paper px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A]"
         >
           <ArrowLeft className="size-3.5" aria-hidden />
           Retour au catalogue
@@ -386,7 +386,79 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
                 </button>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                {/* Cartes empilées lisibles sur mobile (< md) */}
+                <div className="divide-y divide-border-subtle/70 md:hidden dark:divide-[#27272A]/70">
+                  {panier.map((item) => (
+                    <div key={item.id} className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-ink">{item.nom}</p>
+                          <p className="font-mono text-[11px] text-ink/55">{item.reference}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => retirerDuPanier(item.id)}
+                          aria-label={`Retirer ${item.nom}`}
+                          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-ink/50 hover:bg-red-500/10 hover:text-red-600"
+                        >
+                          <Trash2 className="size-4" aria-hidden />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md border border-border-subtle bg-surface px-2 py-0.5 text-[10px] font-semibold uppercase text-ink/75 dark:border-[#27272A] dark:bg-[#09090B]">
+                          {item.partId ? 'Pièce' : 'Arme'}
+                        </span>
+                        {item.surDevis ? (
+                          <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                            Sur devis
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            Prix fixe
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pt-1">
+                        <div className="flex items-center rounded-lg border border-border-subtle dark:border-[#27272A]">
+                          <button
+                            type="button"
+                            onClick={() => modifierQuantite(item.id, item.quantite - 1)}
+                            aria-label={`Diminuer la quantité de ${item.nom}`}
+                            className="flex size-10 items-center justify-center text-ink/70 hover:text-accent"
+                          >
+                            <Minus className="size-3.5" aria-hidden />
+                          </button>
+                          <span className="min-w-8 text-center font-mono text-xs font-semibold">
+                            {item.quantite}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => modifierQuantite(item.id, item.quantite + 1)}
+                            aria-label={`Augmenter la quantité de ${item.nom}`}
+                            className="flex size-10 items-center justify-center text-ink/70 hover:text-accent"
+                          >
+                            <Plus className="size-3.5" aria-hidden />
+                          </button>
+                        </div>
+
+                        <div className="text-right">
+                          <p className="text-[11px] text-ink/55">Sous-total</p>
+                          <p className="font-mono text-sm font-bold text-ink">
+                            {item.surDevis
+                              ? 'Sur devis'
+                              : formaterPrix(item.prixUnitaire * item.quantite)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Tableau complet sur Desktop (>= md) */}
+                <div className="hidden overflow-x-auto md:block">
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-border-subtle bg-surface text-left text-[11px] uppercase tracking-wider text-ink/55 dark:border-[#27272A] dark:bg-[#09090B]">
@@ -471,7 +543,8 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </section>
         </div>
@@ -522,7 +595,7 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
             type="button"
             disabled={generationEnCours}
             onClick={() => void lancerGeneration()}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-dark disabled:opacity-50"
+            className="mt-6 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-dark disabled:opacity-50"
           >
             <FileText className="size-4" aria-hidden />
             {generationEnCours ? 'Enregistrement…' : 'Générer le devis officiel'}
@@ -533,7 +606,7 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
             <button
               type="button"
               onClick={imprimerDevis}
-              className="flex items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A] dark:bg-[#09090B]"
+              className="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A] dark:bg-[#09090B]"
             >
               <Printer className="size-3.5" aria-hidden />
               Imprimer
@@ -541,7 +614,7 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
             <button
               type="button"
               onClick={() => telechargerPdf()}
-              className="flex items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A] dark:bg-[#09090B]"
+              className="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A] dark:bg-[#09090B]"
             >
               <Download className="size-3.5" aria-hidden />
               Exporter en PDF

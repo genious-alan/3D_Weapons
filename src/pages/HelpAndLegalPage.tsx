@@ -118,11 +118,11 @@ export function HelpAndLegalPage({ activeTab, onNavigate }: HelpAndLegalPageProp
     'mt-1.5 w-full rounded-lg border border-border-subtle bg-paper px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-ink/35 focus:border-accent dark:border-[#27272A] dark:bg-[#09090B]';
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <button
         type="button"
         onClick={() => onNavigate({ page: 'catalogue' })}
-        className="mb-5 inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-paper px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A]"
+        className="mb-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border-subtle bg-paper px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A]"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
         Retour au catalogue
@@ -142,12 +142,12 @@ export function HelpAndLegalPage({ activeTab, onNavigate }: HelpAndLegalPageProp
       </header>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[270px_1fr] lg:items-start">
-        {/* Navigation latérale par onglets */}
+        {/* Navigation par onglets : horizontale défilable sur mobile, latérale sur desktop */}
         <aside
           aria-label="Sections d'aide et informations légales"
           className="rounded-2xl border border-border-subtle bg-paper p-2 lg:sticky lg:top-24 dark:border-[#27272A] dark:bg-[#141416]"
         >
-          <nav className="flex flex-col gap-1">
+          <nav className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
             {ONGLETS.map((onglet) => {
               const actif = activeTab === onglet.id;
               return (
@@ -156,7 +156,7 @@ export function HelpAndLegalPage({ activeTab, onNavigate }: HelpAndLegalPageProp
                   type="button"
                   onClick={() => onNavigate({ page: 'aide', tab: onglet.id })}
                   aria-current={actif ? 'page' : undefined}
-                  className={`flex items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-colors ${
+                  className={`flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left transition-colors lg:w-full lg:gap-3 lg:py-3 ${
                     actif
                       ? 'bg-ink text-paper'
                       : 'text-ink/80 hover:bg-surface hover:text-ink dark:hover:bg-[#09090B]'
@@ -167,9 +167,13 @@ export function HelpAndLegalPage({ activeTab, onNavigate }: HelpAndLegalPageProp
                     className={`size-4 shrink-0 ${actif ? 'text-accent' : 'text-ink/55'}`}
                   />
                   <span className="flex flex-col leading-tight">
-                    <span className="text-xs font-semibold">{onglet.libelle}</span>
+                    <span className="whitespace-nowrap text-xs font-semibold">
+                      {onglet.libelle}
+                    </span>
                     <span
-                      className={`mt-0.5 text-[11px] ${actif ? 'text-paper/70' : 'text-ink/50'}`}
+                      className={`mt-0.5 hidden text-[11px] lg:block ${
+                        actif ? 'text-paper/70' : 'text-ink/50'
+                      }`}
                     >
                       {onglet.description}
                     </span>

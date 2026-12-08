@@ -29,7 +29,7 @@ interface WeaponDetailPageProps {
 
 function ChargementVisualiseur() {
   return (
-    <div className="flex h-full min-h-[520px] items-center justify-center rounded-2xl border border-border-subtle bg-surface dark:border-[#27272A]">
+    <div className="flex h-[340px] items-center justify-center rounded-2xl border border-border-subtle bg-surface sm:h-[440px] lg:h-[560px] dark:border-[#27272A]">
       <p className="rounded-lg border border-border-subtle bg-paper px-4 py-2 text-xs font-medium text-ink">
         Chargement de l&apos;explorateur 3D…
       </p>
@@ -113,11 +113,14 @@ function FicheDetaillee({ weapon, onRetour }: FicheDetailleeProps) {
         </p>
       </div>
 
-      {/* Mise en page 2 colonnes : 65 % Scène 3D / 35 % Nomenclature ergonomique */}
-      <div className="grid gap-6 lg:grid-cols-[65fr_35fr] lg:items-start">
+      {/* Mise en page 2 colonnes : empilée sur mobile, 65/35 sur desktop */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         {/* ---------------- Colonne gauche (65 %) : Scène 3D + Capsule flottante ---------------- */}
-        <section aria-label="Explorateur 3D interactif" className="lg:sticky lg:top-20">
-          <div className="h-[540px] lg:h-[calc(100svh-10.5rem)] lg:min-h-[560px]">
+        <section
+          aria-label="Explorateur 3D interactif"
+          className="w-full lg:sticky lg:top-20 lg:w-[65%]"
+        >
+          <div className="h-[340px] sm:h-[440px] lg:h-[560px]">
             <Suspense fallback={<ChargementVisualiseur />}>
               <WeaponViewer3D
                 key={weapon.id}
@@ -134,7 +137,7 @@ function FicheDetaillee({ weapon, onRetour }: FicheDetailleeProps) {
         {/* ---------------- Colonne droite (35 %) : Nomenclature ergonomique ---------------- */}
         <aside
           aria-label="Nomenclature technique"
-          className="flex flex-col gap-5 rounded-2xl border border-border-subtle bg-paper p-5 dark:border-[#27272A] dark:bg-[#141416]"
+          className="flex w-full flex-col gap-5 rounded-2xl border border-border-subtle bg-paper p-4 sm:p-5 lg:w-[35%] dark:border-[#27272A] dark:bg-[#141416]"
         >
           {/* En-tête de l'arme */}
           <header className="border-b border-border-subtle pb-4 dark:border-[#27272A]">

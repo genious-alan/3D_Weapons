@@ -80,23 +80,25 @@ export function HeroPreview3D({ weapon, onInspecter }: HeroPreview3DProps) {
         </button>
       </div>
 
-      <Canvas key={weapon.id} dpr={[1, 2]} camera={{ position: [3.4, 1.4, 4.0], fov: 36 }}>
-        <ambientLight intensity={0.9} />
-        <directionalLight position={[6, 8, 5]} intensity={1.7} />
-        <directionalLight position={[-5, 3, -4]} intensity={0.6} />
+      <div className="h-full w-full touch-none">
+        <Canvas key={weapon.id} dpr={[1, 2]} camera={{ position: [3.4, 1.4, 4.0], fov: 36 }}>
+          <ambientLight intensity={0.9} />
+          <directionalLight position={[6, 8, 5]} intensity={1.7} />
+          <directionalLight position={[-5, 3, -4]} intensity={0.6} />
 
-        <SceneHero weapon={weapon} eclate={eclate} />
+          <SceneHero weapon={weapon} eclate={eclate} />
 
-        <OrbitControls
-          makeDefault
-          enablePan={false}
-          enableZoom={false}
-          autoRotate
-          autoRotateSpeed={1.2}
-          minPolarAngle={Math.PI / 4}
-          maxPolarAngle={Math.PI / 1.8}
-        />
-      </Canvas>
+          <OrbitControls
+            makeDefault
+            enablePan={false}
+            enableZoom={false}
+            autoRotate
+            autoRotateSpeed={1.2}
+            minPolarAngle={Math.PI / 4}
+            maxPolarAngle={Math.PI / 1.8}
+          />
+        </Canvas>
+      </div>
 
       {/* Légende basse */}
       <div className="absolute inset-x-4 bottom-3 z-10 flex items-center justify-between text-[11px] text-ink/60">

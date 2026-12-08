@@ -390,11 +390,11 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
     'mt-1.5 w-full rounded-lg border border-border-subtle bg-paper px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-ink/35 focus:border-accent dark:border-[#27272A] dark:bg-[#09090B]';
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <button
         type="button"
         onClick={() => onNavigate({ page: 'catalogue' })}
-        className="mb-5 inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-paper px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A]"
+        className="mb-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border-subtle bg-paper px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent dark:border-[#27272A]"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
         Retour au catalogue
@@ -801,7 +801,94 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
       {/* ---------------- Liste des armes existantes (affichée par défaut) ---------------- */}
       <section aria-label="Liste des armes du catalogue" className="mt-8">
         <div className="overflow-hidden rounded-2xl border border-border-subtle bg-paper dark:border-[#27272A] dark:bg-[#141416]">
-          <div className="overflow-x-auto">
+          {/* Cartes empilées lisibles sur mobile (< md) */}
+          <div className="divide-y divide-border-subtle/70 md:hidden dark:divide-[#27272A]/70">
+            {weapons.map((weapon) => (
+              <div key={weapon.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-ink">{weapon.nom}</p>
+                    <p className="font-mono text-xs text-ink/55">
+                      {weapon.reference} · {weapon.pieces.length} pièce
+                      {weapon.pieces.length > 1 ? 's' : ''}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      weapon.statut === 'Sur devis'
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                    }`}
+                  >
+                    {weapon.statut}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-md border border-border-subtle bg-surface px-2 py-0.5 text-[11px] font-medium text-ink/80 dark:border-[#27272A] dark:bg-[#09090B]">
+                      {weapon.categorie}
+                    </span>
+                    <span className="text-ink/60">
+                      {weapon.modelUrl ? '.glb actif' : 'Géométrie 3D'}
+                    </span>
+                  </div>
+                  <span className="font-mono font-semibold text-ink">
+                    {weapon.statut === 'Sur devis' ? 'Sur devis' : formaterPrix(weapon.prixBase)}
+                  </span>
+                </div>
+
+                {idConfirmationSuppression === weapon.id ? (
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => void confirmerSuppression(weapon.id)}
+                      className="min-h-10 flex-1 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700"
+                    >
+                      Confirmer suppression
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIdConfirmationSuppression(null)}
+                      className="min-h-10 rounded-lg border border-border-subtle px-3 text-xs font-medium text-ink dark:border-[#27272A]"
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => chargerPourEdition(weapon)}
+                      className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-subtle px-3 text-xs font-medium text-ink hover:border-accent hover:text-accent dark:border-[#27272A]"
+                    >
+                      <Pencil className="size-3.5" aria-hidden />
+                      Modifier
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void basculerStatutArme(weapon.id, weapon.statut)}
+                      className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-subtle px-3 text-xs font-medium text-ink hover:border-accent hover:text-accent dark:border-[#27272A]"
+                    >
+                      <RefreshCw className="size-3.5" aria-hidden />
+                      Statut
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIdConfirmationSuppression(weapon.id)}
+                      aria-label={`Supprimer ${weapon.nom}`}
+                      className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border-subtle text-ink/55 hover:border-red-600 hover:text-red-600 dark:border-[#27272A]"
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Tableau complet sur Desktop (>= md) */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border-subtle bg-surface text-left text-[11px] uppercase tracking-wider text-ink/55 dark:border-[#27272A] dark:bg-[#09090B]">
