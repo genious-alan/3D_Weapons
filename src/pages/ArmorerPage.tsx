@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/useApp';
+import { useToast } from '../context/useToast';
 import type { Vector3Tuple, Weapon, WeaponCategory, WeaponPart, WeaponStatus } from '../types/domain';
 import type { Navigate } from '../types/navigation';
 import { formaterPrix } from '../utils/format';
@@ -90,6 +91,7 @@ function parserNombre(valeur: string, defaut = 0): number {
 
 export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
   const { weapons, ajouterArme, modifierArme, supprimerArme, televerserModele } = useApp();
+  const { toastSuccess, toastWarning, toastError } = useToast();
 
   /* ---------------- État du formulaire ---------------- */
   const [armeEnEditionId, setArmeEnEditionId] = useState<string | null>(null);
@@ -288,6 +290,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
         const upload = await televerserModele(fichierGlbEnAttente, refPropre);
         if (!upload.ok) {
           setErreurFormulaire(upload.erreur);
+          toastError(upload.erreur, 'Échec upload .glb');
           return;
         }
         urlFinale = upload.url;
@@ -310,6 +313,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
 
       if (!resultat.ok) {
         setErreurFormulaire(resultat.erreur);
+        toastError(resultat.erreur, 'Enregistrement refusé');
         return;
       }
 
@@ -319,6 +323,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
 
       reinitialiserFormulaire();
       setSuccesFormulaire(messageConfirmation);
+      toastSuccess(messageConfirmation, armeEnEditionId ? 'Arme modifiée' : 'Arme ajoutée');
     } finally {
       setEnregistrementEnCours(false);
     }
@@ -328,13 +333,27 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
   const basculerStatutArme = async (weaponId: string, statutActuel: WeaponStatus) => {
     const nouveauStatut: WeaponStatus = statutActuel === 'Disponible' ? 'Sur devis' : 'Disponible';
     const resultat = await modifierArme(weaponId, { statut: nouveauStatut });
-    if (!resultat.ok) setErreurFormulaire(resultat.erreur);
+    if (!resultat.ok) {
+      setErreurFormulaire(resultat.erreur);
+      toastError(resultat.erreur, 'Modification refusée');
+      return;
+    }
+    if (nouveauStatut === 'Sur devis') {
+      toastWarning('Statut basculé sur « Sur devis ».', 'Statut mis à jour');
+    } else {
+      toastSuccess('Statut basculé sur « Disponible ».', 'Statut mis à jour');
+    }
   };
 
   const confirmerSuppression = async (weaponId: string) => {
     if (armeEnEditionId === weaponId) reinitialiserFormulaire();
     const resultat = await supprimerArme(weaponId);
-    if (!resultat.ok) setErreurFormulaire(resultat.erreur);
+    if (!resultat.ok) {
+      setErreurFormulaire(resultat.erreur);
+      toastError(resultat.erreur, 'Suppression refusée');
+    } else {
+      toastSuccess('Arme supprimée du catalogue.', 'Suppression effectuée');
+    }
     setIdConfirmationSuppression(null);
   };
 
@@ -366,7 +385,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
       </header>
 
       {/* ---------------- Section 1 & 2 : Formulaire + Mapping ---------------- */}
-      <form ref={formulaireRef} onSubmit={soumettreArme} className="mt-8 space-y-8">
+      <form ref={formulaireRef} onSubmit={soumettreArme} className="mt-8 scroll-mt-24 space-y-8">
         <section aria-label="Informations générales et import GLB" className="border border-ink bg-paper p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>

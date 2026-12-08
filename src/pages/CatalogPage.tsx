@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowRight, Search, X } from 'lucide-react';
+import { HeroPreview3D } from '../components/HeroPreview3D';
 import { WeaponCard } from '../components/WeaponCard';
 import { useApp } from '../context/useApp';
 import type { Weapon } from '../types/domain';
 import type { Navigate } from '../types/navigation';
 
 /* ---------------------------------------------------------------
-   Page Catalogue : en-tête, filtres, recherche et grille produits.
+   Page Catalogue : section Hero éditoriale + Nos gammes & filtres.
    --------------------------------------------------------------- */
 
 type Filtre = 'Tout' | 'Civil' | 'Militaire' | 'Disponible' | 'Sur devis';
@@ -39,116 +40,167 @@ export function CatalogPage({ onNavigate }: CatalogPageProps) {
   const { weapons } = useApp();
   const [filtre, setFiltre] = useState<Filtre>('Tout');
   const [recherche, setRecherche] = useState('');
+  const sectionGammes = useRef<HTMLElement>(null);
+
+  const armeHero = useMemo(
+    () => weapons.find((w) => w.reference === 'FA-556') ?? weapons[0],
+    [weapons],
+  );
 
   const resultats = useMemo(() => {
     const terme = normaliser(recherche);
     return weapons.filter(
       (w) =>
         correspondAuFiltre(w, filtre) &&
-        (terme === '' || normaliser(w.nom).includes(terme) || normaliser(w.reference).includes(terme)),
+        (terme === '' ||
+          normaliser(w.nom).includes(terme) ||
+          normaliser(w.reference).includes(terme)),
     );
   }, [weapons, filtre, recherche]);
 
   const compter = (f: Filtre) => weapons.filter((w) => correspondAuFiltre(w, f)).length;
 
+  const defilerVersCatalogue = () => {
+    sectionGammes.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <div className="mx-auto max-w-7xl px-6 py-12">
-      {/* En-tête éditorial */}
-      <header className="grid gap-6 border-b border-ink pb-10 md:grid-cols-[2fr_1fr] md:items-end">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-dark">
-            Catalogue d'armement
-          </p>
-          <h1 className="mt-3 text-5xl font-bold leading-[1.05] md:text-6xl">
-            Inspecter chaque pièce,
-            <br />
-            <span className="italic font-normal">avant toute acquisition.</span>
-          </h1>
-        </div>
-        <p className="text-sm leading-relaxed text-ink/70">
-          Armes civiles et militaires présentées en trois dimensions. Décomposez chaque modèle pièce
-          par pièce, consultez sa nomenclature technique et composez votre devis.
-        </p>
-      </header>
+    <div>
+      {/* ---------------- Section 1 : Hero éditorial sur fond quadrillé subtil ---------------- */}
+      <section
+        aria-label="Présentation 3D weapons"
+        className="relative overflow-hidden border-b border-border-subtle bg-surface dark:border-[#27272A]"
+        style={{
+          backgroundImage:
+            'linear-gradient(to right, rgba(128,128,128,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(128,128,128,0.08) 1px, transparent 1px)',
+          backgroundSize: '36px 36px',
+        }}
+      >
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-14 lg:grid-cols-[1.05fr_1.15fr] lg:py-20">
+          <div>
+            <h1 className="font-serif text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[54px]">
+              L&apos;armurerie interactive de précision.
+            </h1>
 
-      {/* Filtres et recherche */}
-      <div className="flex flex-col gap-4 border-b border-ink py-5 lg:flex-row lg:items-center lg:justify-between">
-        <div role="group" aria-label="Filtrer le catalogue" className="flex flex-wrap gap-2">
-          {FILTRES.map((f) => {
-            const actif = f === filtre;
-            return (
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-ink/70 sm:text-lg">
+              Explorez, configurez, demandez votre devis.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <button
-                key={f}
                 type="button"
-                onClick={() => setFiltre(f)}
-                aria-pressed={actif}
-                className={`border px-4 py-1.5 text-sm font-medium transition-colors ${
-                  actif
-                    ? 'border-ink bg-ink text-paper'
-                    : 'border-ink bg-paper hover:border-accent hover:text-accent-dark'
-                }`}
+                onClick={defilerVersCatalogue}
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-dark"
               >
-                {f}
-                <span className={`ml-2 text-xs ${actif ? 'text-paper/60' : 'text-ink/40'}`}>{compter(f)}</span>
+                Explorer le catalogue
+                <ArrowRight className="size-4" aria-hidden />
               </button>
-            );
-          })}
+            </div>
+          </div>
+
+          <HeroPreview3D
+            weapon={armeHero}
+            onInspecter={(weaponId) => onNavigate({ page: 'produit', weaponId })}
+          />
+        </div>
+      </section>
+
+      {/* ---------------- Section 2 : Catalogue d'armes, filtres pilules et grille ---------------- */}
+      <section
+        ref={sectionGammes}
+        id="catalogue-armes"
+        className="mx-auto max-w-7xl scroll-mt-24 px-6 py-12"
+      >
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h2 className="font-serif text-3xl font-bold tracking-tight sm:text-4xl">
+              Catalogue d&apos;armes
+            </h2>
+
+            <div
+              role="group"
+              aria-label="Filtrer le catalogue"
+              className="mt-4 flex flex-wrap items-center gap-2"
+            >
+              {FILTRES.map((f) => {
+                const actif = f === filtre;
+                return (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setFiltre(f)}
+                    aria-pressed={actif}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-all ${
+                      actif
+                        ? 'border-ink bg-ink text-paper ring-2 ring-accent/40'
+                        : 'border-border-subtle bg-paper text-ink/80 hover:border-accent hover:text-accent dark:border-[#27272A]'
+                    }`}
+                  >
+                    <span>{f}</span>
+                    <span className={`text-[11px] ${actif ? 'opacity-65' : 'opacity-45'}`}>
+                      {compter(f)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Barre de recherche à droite */}
+          <label className="relative flex w-full items-center lg:w-72">
+            <span className="sr-only">Rechercher par nom ou référence</span>
+            <Search
+              className="pointer-events-none absolute left-3 size-4 text-ink/45"
+              aria-hidden
+            />
+            <input
+              type="search"
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder="Rechercher un modèle ou réf.…"
+              className="w-full rounded-lg border border-border-subtle bg-paper py-2 pl-9 pr-9 text-sm outline-none transition-colors placeholder:text-ink/40 focus:border-accent dark:border-[#27272A]"
+            />
+            {recherche && (
+              <button
+                type="button"
+                onClick={() => setRecherche('')}
+                className="absolute right-2.5 p-1 text-ink/45 hover:text-ink"
+                aria-label="Effacer la recherche"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            )}
+          </label>
         </div>
 
-        <label className="relative flex w-full items-center lg:w-80">
-          <span className="sr-only">Rechercher par nom ou référence</span>
-          <Search className="pointer-events-none absolute left-3 size-4 text-ink/50" aria-hidden />
-          <input
-            type="search"
-            value={recherche}
-            onChange={(e) => setRecherche(e.target.value)}
-            placeholder="Rechercher un nom ou une référence…"
-            className="w-full border border-ink bg-paper py-2 pl-9 pr-9 text-sm outline-none placeholder:text-ink/40 focus:border-accent focus:ring-1 focus:ring-accent"
-          />
-          {recherche && (
+        {/* Grille produits */}
+        {resultats.length > 0 ? (
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {resultats.map((weapon) => (
+              <WeaponCard
+                key={weapon.id}
+                weapon={weapon}
+                onInspecter={(weaponId) => onNavigate({ page: 'produit', weaponId })}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-8 rounded-2xl border border-dashed border-border-subtle px-6 py-16 text-center dark:border-[#27272A]">
+            <p className="font-serif text-2xl font-semibold">Aucune arme ne correspond.</p>
+            <p className="mt-2 text-sm text-ink/60">Modifiez le filtre ou le terme recherché.</p>
             <button
               type="button"
-              onClick={() => setRecherche('')}
-              className="absolute right-2 p-1 text-ink/50 hover:text-ink"
-              aria-label="Effacer la recherche"
+              onClick={() => {
+                setFiltre('Tout');
+                setRecherche('');
+              }}
+              className="mt-6 rounded-lg border border-border-subtle px-4 py-2 text-sm font-medium transition-colors hover:border-accent hover:text-accent dark:border-[#27272A]"
             >
-              <X className="size-4" aria-hidden />
+              Réinitialiser les filtres
             </button>
-          )}
-        </label>
-      </div>
-
-      <p className="py-4 text-xs uppercase tracking-widest text-ink/60" aria-live="polite">
-        {resultats.length} arme{resultats.length > 1 ? 's' : ''} affichée{resultats.length > 1 ? 's' : ''}
-      </p>
-
-      {/* Grille produits */}
-      {resultats.length > 0 ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {resultats.map((weapon) => (
-            <WeaponCard
-              key={weapon.id}
-              weapon={weapon}
-              onInspecter={(weaponId) => onNavigate({ page: 'produit', weaponId })}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="border border-dashed border-ink px-6 py-16 text-center">
-          <p className="font-serif text-2xl">Aucune arme ne correspond.</p>
-          <p className="mt-2 text-sm text-ink/60">Modifiez le filtre ou le terme recherché.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setFiltre('Tout');
-              setRecherche('');
-            }}
-            className="mt-6 border border-ink px-4 py-2 text-sm font-medium hover:bg-ink hover:text-paper"
-          >
-            Réinitialiser les filtres
-          </button>
-        </div>
-      )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

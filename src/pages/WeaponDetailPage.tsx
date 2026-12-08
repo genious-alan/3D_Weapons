@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type MouseEvent } from 'react';
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, RotateCcw, ShoppingCart } from 'lucide-react';
 import { PagePlaceholder } from '../components/PagePlaceholder';
 import { useApp } from '../context/useApp';
+import { useToast } from '../context/useToast';
 import type { Weapon, WeaponPart } from '../types/domain';
 import type { Navigate } from '../types/navigation';
 import { formaterPrix } from '../utils/format';
@@ -39,6 +40,7 @@ interface FicheDetailleeProps {
 
 function FicheDetaillee({ weapon, onRetour }: FicheDetailleeProps) {
   const { ajouterArmeAuPanier, ajouterPieceAuPanier } = useApp();
+  const { toastSuccess, toastWarning, toastError } = useToast();
   const [etape, setEtape] = useState(0);
   const [retour, setRetour] = useState<RetourAction>(null);
 
@@ -65,21 +67,37 @@ function FicheDetaillee({ weapon, onRetour }: FicheDetailleeProps) {
 
   const ajouterArmeComplete = () => {
     const resultat = ajouterArmeAuPanier(weapon);
-    setRetour(
-      resultat.ok
-        ? { cible: 'arme', type: 'succes', message: 'Arme complète ajoutée au panier.' }
-        : { cible: 'arme', type: 'erreur', message: resultat.erreur },
-    );
+    if (!resultat.ok) {
+      setRetour({ cible: 'arme', type: 'erreur', message: resultat.erreur });
+      toastError(resultat.erreur, 'Ajout impossible');
+      return;
+    }
+    setRetour({ cible: 'arme', type: 'succes', message: 'Arme complète ajoutée au panier.' });
+    if (surDevis) {
+      toastWarning(`« ${weapon.nom} » ajoutée au panier (tarif sur devis).`, 'Article sur devis');
+    } else {
+      toastSuccess(`« ${weapon.nom} » ajoutée au panier.`, 'Panier mis à jour');
+    }
   };
 
   const ajouterPiece = (evenement: MouseEvent<HTMLButtonElement>, piece: WeaponPart) => {
     evenement.stopPropagation();
     const resultat = ajouterPieceAuPanier(weapon, piece);
-    setRetour(
-      resultat.ok
-        ? { cible: piece.id, type: 'succes', message: `« ${piece.nomPiece} » ajoutée au panier.` }
-        : { cible: piece.id, type: 'erreur', message: resultat.erreur },
-    );
+    if (!resultat.ok) {
+      setRetour({ cible: piece.id, type: 'erreur', message: resultat.erreur });
+      if (!piece.remplacable) {
+        toastWarning(resultat.erreur, 'Pièce non remplaçable');
+      } else {
+        toastError(resultat.erreur, 'Ajout impossible');
+      }
+      return;
+    }
+    setRetour({ cible: piece.id, type: 'succes', message: `« ${piece.nomPiece} » ajoutée au panier.` });
+    if (surDevis) {
+      toastWarning(`Pièce « ${piece.nomPiece} » ajoutée (sur devis).`, 'Article sur devis');
+    } else {
+      toastSuccess(`Pièce « ${piece.nomPiece} » ajoutée au panier.`, 'Panier mis à jour');
+    }
   };
 
   const classeBoutonSecondaire =

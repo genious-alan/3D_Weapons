@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
+import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
+import { ToastContainer } from './components/ToastContainer';
 import { useApp } from './context/useApp';
 import { ArmorerPage } from './pages/ArmorerPage';
 import { CartAndQuotePage } from './pages/CartAndQuotePage';
@@ -40,13 +42,9 @@ function App() {
   return (
     <div className="flex min-h-svh flex-col bg-paper text-ink">
       <Navbar route={routeEffective} onNavigate={naviguer} />
+      <ToastContainer />
       <main className="flex-1">{renduPage()}</main>
-      <footer className="border-t border-ink">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-6 py-5 text-xs text-ink/60">
-          <span className="font-serif text-sm font-semibold tracking-[0.18em] text-ink">3D WEAPONS</span>
-          <span>Plateforme de démonstration — Groupe 207</span>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

@@ -1,17 +1,45 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------
+   Variables de thème — Mode Jour (défaut) & Mode Nuit (.dark)
+   --------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+  scroll-padding-top: 5.5rem;
+  --paper: #ffffff;
+  --surface: #fafafa;
+  --ink: #0a0a0a;
+  --ink-soft: #141414;
+  --border-ui: #0a0a0a;
+  --border-subtle: #e4e4e7;
+}
+
+html.dark {
+  color-scheme: dark;
+  --paper: #09090b;
+  --surface: #141416;
+  --ink: #fafafa;
+  --ink-soft: #e4e4e7;
+  --border-ui: #27272a;
+  --border-subtle: #27272a;
+}
+
 /* ---------------------------------------------------------------
    Charte graphique 3D Weapons
    --------------------------------------------------------------- */
-@theme {
+@theme inline {
   /* Typographie */
   --font-serif: "Bodoni Moda", serif;
   --font-sans: "Inter", sans-serif;
 
-  /* Palette */
-  --color-paper: #ffffff;
-  --color-ink: #0a0a0a;
-  --color-ink-soft: #141414;
+  /* Palette dynamique Jour / Nuit */
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-border-subtle: var(--border-subtle);
   --color-accent: #f97316;
   --color-accent-dark: #ea580c;
 }
@@ -20,16 +48,13 @@
    Styles de base
    --------------------------------------------------------------- */
 @layer base {
-  html {
-    color-scheme: light;
-  }
-
   body {
     margin: 0;
     min-height: 100svh;
-    background-color: #ffffff;
-    color: #0a0a0a;
+    background-color: var(--paper);
+    color: var(--ink);
     font-family: var(--font-sans);
+    transition: background-color 180ms ease, color 180ms ease;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -40,14 +65,23 @@
   h3,
   h4 {
     font-family: var(--font-serif);
-    color: #0a0a0a;
+    color: var(--ink);
   }
 
   *,
   ::before,
   ::after {
-    border-color: #0a0a0a;
+    border-color: var(--border-ui);
   }
+}
+
+/* Adaptation automatique des panneaux clairs existants en Mode Nuit */
+html.dark .bg-\[\#FAFAFA\] {
+  background-color: #141416;
+}
+
+html.dark .border-ink {
+  border-color: #27272a;
 }
 
 /* ---------------------------------------------------------------

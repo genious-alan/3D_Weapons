@@ -3,3 +3,13 @@
 - Charte graphique : Fond blanc (#FFFFFF), textes et bordures fines 1px en noir (#0A0A0A / #141414), accents et boutons principaux en orange (#F97316 / #EA580C).
 - Typographie : Titres en 'Bodoni Moda' (serif), corps et tableaux en 'Inter' (sans-serif).
 - Contraintes : Composants modulaires, typage strict sans `any`, commentaires et interface en français. Ne modifie que les fichiers nécessaires à la tâche demandée.
+
+# Charte Visuelle Fixe & Ergonomie — 3D Weapons
+- Logo fixe : Typographie "3D" en bold orange (#F97316) suivie de "weapons" en Bodoni Moda serif (noir #0A0A0A en mode jour, blanc #FAFAFA en mode nuit), accompagné d'un cube filaire 3D orange.
+- Palette stricte :
+  - Mode Jour (défaut) : Fond principal #FFFFFF, cartes #FAFAFA, textes #0A0A0A, bordures fines 1px #E4E4E7 / #0A0A0A.
+  - Mode Nuit : Fond principal #09090B, cartes #141416, textes #FAFAFA, bordures fines 1px #27272A.
+  - Accents : Orange vif #F97316 (survol #EA580C) pour les boutons d'action principaux, les pièces 3D actives et les indicateurs de sélection.
+- Typographie : Titres éditoriaux en 'Bodoni Moda' (serif), corps, tableaux et UI en 'Inter' (sans-serif).
+- Système de Notifications (Toasts) : Tout retour d'action utilisateur affiche une notification flottante non bloquante en haut à droite (Vert émeraude pour succès, Ambre/Jaune pour avertissement/sur devis, Rouge pour erreur/licence manquante).
+- Règles : Ne modifie jamais la logique Supabase/AppContext sans nécessité, garde le typage TypeScript strict sans `any`.

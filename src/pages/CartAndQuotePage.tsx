@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../context/useApp';
+import { useToast } from '../context/useToast';
 import type { Quote } from '../types/domain';
 import type { Navigate } from '../types/navigation';
 import { exporterDevisPdf, ouvrirDevisPdf } from '../utils/exportQuotePdf';
@@ -185,6 +186,7 @@ function ApercuDevis({ devis }: { devis: Quote }) {
 
 export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
   const { utilisateur, panier, devis, modifierQuantite, retirerDuPanier, viderPanier, genererDevis } = useApp();
+  const { toastSuccess, toastWarning, toastError } = useToast();
   const [devisSelectionneId, setDevisSelectionneId] = useState<string | null>(null);
   const [erreurDevis, setErreurDevis] = useState<string | null>(null);
   const [erreurPdf, setErreurPdf] = useState<string | null>(null);
@@ -211,7 +213,16 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
     const resultat = await genererDevis();
     if (!resultat.ok) {
       setErreurDevis(resultat.erreur);
+      toastError(resultat.erreur, 'Génération de devis refusée');
       return;
+    }
+    if (resultat.devis.contientSurDevis) {
+      toastWarning(
+        `Devis ${resultat.devis.numeroDevis} créé (contient des articles sur devis).`,
+        'Devis enregistré',
+      );
+    } else {
+      toastSuccess(`Devis ${resultat.devis.numeroDevis} enregistré avec succès.`, 'Devis généré');
     }
     setDevisSelectionneId(resultat.devis.id);
     window.setTimeout(() => {

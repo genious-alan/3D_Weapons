@@ -1,11 +1,12 @@
+import { Box, Check, FileText, ShoppingCart } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Box, Check, ShoppingCart } from 'lucide-react';
 import { useApp } from '../context/useApp';
+import { useToast } from '../context/useToast';
 import type { Weapon } from '../types/domain';
 import { formaterPrix } from '../utils/format';
 
 /* ---------------------------------------------------------------
-   Carte produit du catalogue.
+   Carte produit épurée du catalogue (charte 3D weapons).
    --------------------------------------------------------------- */
 
 interface WeaponCardProps {
@@ -13,94 +14,191 @@ interface WeaponCardProps {
   onInspecter: (weaponId: string) => void;
 }
 
-type Retour = { type: 'succes' } | { type: 'erreur'; message: string } | null;
+/** Déduit le type éditorial d'une arme pour le sous-titre « Catégorie • Type ». */
+function determinerTypeArme(weapon: Weapon): string {
+  const texte = `${weapon.nom} ${weapon.reference}`.toLowerCase();
+  if (texte.includes('pistolet') || texte.includes('tp-') || texte.includes('glock')) {
+    return 'Pistolet';
+  }
+  if (texte.includes('assaut') || texte.includes('fa-') || texte.includes('ar-')) {
+    return "Fusil d'assaut";
+  }
+  if (texte.includes('précision') || texte.includes('precision') || texte.includes('sniper') || texte.includes('pr-')) {
+    return 'Fusil de précision';
+  }
+  return 'Arme technique';
+}
+
+/** Silhouette vectorielle technique adaptée au type d'arme. */
+function SilhouetteArme({ weapon }: { weapon: Weapon }) {
+  const type = determinerTypeArme(weapon);
+
+  if (type === 'Pistolet') {
+    return (
+      <svg
+        viewBox="0 0 220 120"
+        className="h-28 w-44 text-ink/85 transition-transform duration-300 group-hover:scale-105"
+        fill="none"
+        aria-hidden
+      >
+        <path
+          d="M42 36 H168 V56 H112 L98 96 H72 L82 58 H42 Z"
+          fill="currentColor"
+          fillOpacity="0.14"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        <rect x="48" y="42" width="114" height="6" rx="1" fill="currentColor" fillOpacity="0.35" />
+        <path d="M112 56 H128 L124 72 H106" stroke="currentColor" strokeWidth="2" />
+        <circle cx="116" cy="64" r="2.5" fill="#F97316" />
+      </svg>
+    );
+  }
+
+  if (type === "Fusil d'assaut") {
+    return (
+      <svg
+        viewBox="0 0 260 120"
+        className="h-28 w-52 text-ink/85 transition-transform duration-300 group-hover:scale-105"
+        fill="none"
+        aria-hidden
+      >
+        <path
+          d="M20 50 H56 L72 44 H166 V52 H234 V58 H166 V64 H140 L146 92 H130 L122 64 H94 L86 84 H74 L78 64 H56 L20 72 Z"
+          fill="currentColor"
+          fillOpacity="0.14"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        <rect x="92" y="34" width="38" height="10" rx="2" stroke="currentColor" strokeWidth="2" />
+        <circle cx="111" cy="39" r="2.5" fill="#F97316" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 260 120"
+      className="h-28 w-52 text-ink/85 transition-transform duration-300 group-hover:scale-105"
+      fill="none"
+      aria-hidden
+    >
+      <path
+        d="M18 54 H68 L84 48 H152 V53 H244 V58 H152 V64 H108 L96 74 H74 L58 64 H18 Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <rect x="88" y="34" width="54" height="9" rx="3" stroke="currentColor" strokeWidth="2" />
+      <line x1="100" y1="43" x2="100" y2="48" stroke="currentColor" strokeWidth="2" />
+      <line x1="130" y1="43" x2="130" y2="48" stroke="currentColor" strokeWidth="2" />
+      <circle cx="115" cy="38.5" r="2.5" fill="#F97316" />
+    </svg>
+  );
+}
 
 export function WeaponCard({ weapon, onInspecter }: WeaponCardProps) {
   const { ajouterArmeAuPanier } = useApp();
-  const [retour, setRetour] = useState<Retour>(null);
-  const surDevis = weapon.statut === 'Sur devis';
+  const { toastSuccess, toastWarning, toastError } = useToast();
+  const [ajoute, setAjoute] = useState(false);
 
-  // Le message de confirmation disparaît après quelques secondes.
+  const surDevis = weapon.statut === 'Sur devis';
+  const typeArme = determinerTypeArme(weapon);
+
   useEffect(() => {
-    if (!retour) return;
-    const minuterie = window.setTimeout(() => setRetour(null), 2500);
+    if (!ajoute) return;
+    const minuterie = window.setTimeout(() => setAjoute(false), 2000);
     return () => window.clearTimeout(minuterie);
-  }, [retour]);
+  }, [ajoute]);
 
   const ajouter = () => {
     const resultat = ajouterArmeAuPanier(weapon);
-    setRetour(resultat.ok ? { type: 'succes' } : { type: 'erreur', message: resultat.erreur });
+    if (!resultat.ok) {
+      toastError(resultat.erreur, 'Ajout impossible');
+      return;
+    }
+    setAjoute(true);
+    if (surDevis) {
+      toastWarning(`« ${weapon.nom} » ajoutée au panier (tarif sur devis).`, 'Article sur devis');
+    } else {
+      toastSuccess(`« ${weapon.nom} » ajoutée au panier.`, 'Panier mis à jour');
+    }
   };
 
   return (
-    <article className="group flex flex-col border border-ink bg-paper transition-shadow hover:shadow-[4px_4px_0_0_#0A0A0A]">
-      {/* Visuel : référence éditoriale en attendant l'aperçu 3D */}
+    <article className="group flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-paper transition-all duration-200 hover:-translate-y-0.5 hover:border-ink/40 hover:shadow-md dark:border-[#27272A] dark:bg-[#141416] dark:hover:border-accent/50">
+      {/* Zone visuelle supérieure */}
       <button
         type="button"
         onClick={() => onInspecter(weapon.id)}
-        className="relative flex aspect-[4/3] items-center justify-center border-b border-ink bg-[repeating-linear-gradient(135deg,transparent_0_11px,#0a0a0a0d_11px_12px)]"
-        aria-label={`Inspecter ${weapon.nom} en 3D`}
+        aria-label={`Voir la fiche 3D de ${weapon.nom}`}
+        className="relative flex aspect-[4/3] w-full flex-col items-center justify-center border-b border-border-subtle bg-surface px-4 dark:border-[#27272A] dark:bg-[#09090B]/60"
+        style={{
+          backgroundImage:
+            'linear-gradient(to right, rgba(128,128,128,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(128,128,128,0.06) 1px, transparent 1px)',
+          backgroundSize: '24px 24px',
+        }}
       >
-        <span className="font-serif text-5xl font-bold tracking-wider transition-colors group-hover:text-accent">
+        {/* Badge discret "3D preview" en haut à gauche */}
+        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-paper/90 px-2.5 py-0.5 text-[11px] font-medium text-ink/75 dark:border-[#27272A] dark:bg-[#141416]/90">
+          <Box className="size-3 text-accent" aria-hidden />
+          3D preview
+        </span>
+
+        {/* Référence technique discrète en haut à droite */}
+        <span className="absolute right-3 top-3 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink/45">
           {weapon.reference}
         </span>
-        <span className="absolute left-3 top-3 border border-ink bg-paper px-2 py-0.5 text-[11px] font-medium uppercase tracking-widest">
-          {weapon.categorie}
-        </span>
-        <span
-          className={`absolute right-3 top-3 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-widest text-paper ${
-            surDevis ? 'bg-ink' : 'bg-accent'
-          }`}
-        >
-          {weapon.statut}
-        </span>
+
+        <SilhouetteArme weapon={weapon} />
       </button>
 
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div>
-          <p className="font-mono text-xs text-ink/60">Réf. {weapon.reference}</p>
-          <h3 className="mt-1 text-xl font-semibold leading-snug">{weapon.nom}</h3>
-        </div>
-
-        <p className="line-clamp-3 text-sm text-ink/70">{weapon.description}</p>
-
-        <p className="text-xs text-ink/60">{weapon.pieces.length} pièces référencées</p>
-
-        <div className="mt-auto flex items-baseline justify-between border-t border-ink pt-3">
-          <span className="text-xs uppercase tracking-widest text-ink/60">Prix</span>
-          <span className="text-lg font-semibold">
-            {surDevis ? 'Sur devis' : formaterPrix(weapon.prixBase)}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-[1fr_auto] gap-2">
-          <button
-            type="button"
-            onClick={() => onInspecter(weapon.id)}
-            className="flex items-center justify-center gap-2 bg-accent px-4 py-2.5 text-sm font-semibold text-paper transition-colors hover:bg-accent-dark"
-          >
-            <Box className="size-4" aria-hidden />
-            Inspecter en 3D
-          </button>
-          <button
-            type="button"
-            onClick={ajouter}
-            className="flex items-center justify-center gap-2 border border-ink px-3 py-2.5 text-sm font-medium transition-colors hover:bg-ink hover:text-paper"
-            aria-label={`Ajouter ${weapon.nom} au panier`}
-            title="Ajouter au panier"
-          >
-            {retour?.type === 'succes' ? (
-              <Check className="size-4" aria-hidden />
-            ) : (
-              <ShoppingCart className="size-4" aria-hidden />
-            )}
-          </button>
-        </div>
-
-        <p role="status" className="min-h-4 text-xs">
-          {retour?.type === 'succes' && <span className="text-accent-dark">Ajouté au panier.</span>}
-          {retour?.type === 'erreur' && <span className="text-ink">{retour.message}</span>}
+      {/* Corps de la carte */}
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="font-sans text-base font-bold leading-snug text-ink">{weapon.nom}</h3>
+        <p className="mt-1 text-xs text-ink/60">
+          {weapon.categorie} • {typeArme}
         </p>
+
+        {/* Pied de carte : Prix / Sur devis à gauche + Voir la fiche en orange à droite */}
+        <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+          {surDevis ? (
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-ink/80 dark:border-[#27272A] dark:bg-[#09090B]">
+              <FileText className="size-3.5 text-amber-500" aria-hidden />
+              Sur devis
+            </span>
+          ) : (
+            <span className="text-sm font-bold text-ink">{formaterPrix(weapon.prixBase)}</span>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={ajouter}
+              aria-label={`Ajouter ${weapon.nom} au panier`}
+              title="Ajouter au panier"
+              className="flex size-8 items-center justify-center rounded-lg border border-border-subtle text-ink/75 transition-colors hover:border-accent hover:text-accent dark:border-[#27272A]"
+            >
+              {ajoute ? (
+                <Check className="size-3.5 text-emerald-600" aria-hidden />
+              ) : (
+                <ShoppingCart className="size-3.5" aria-hidden />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onInspecter(weapon.id)}
+              className="rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-accent-dark"
+            >
+              Voir la fiche
+            </button>
+          </div>
+        </div>
       </div>
     </article>
   );
