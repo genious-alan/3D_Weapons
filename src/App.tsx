@@ -4,7 +4,7 @@ import { useApp } from './context/useApp';
 import { ArmorerPage } from './pages/ArmorerPage';
 import { CartPage } from './pages/CartPage';
 import { CatalogPage } from './pages/CatalogPage';
-import { ProductPage } from './pages/ProductPage';
+import { WeaponDetailPage } from './pages/WeaponDetailPage';
 import type { Navigate, Route } from './types/navigation';
 
 /* ---------------------------------------------------------------
@@ -29,7 +29,7 @@ function App() {
       case 'catalogue':
         return <CatalogPage onNavigate={naviguer} />;
       case 'produit':
-        return <ProductPage weaponId={routeEffective.weaponId} onNavigate={naviguer} />;
+        return <WeaponDetailPage weaponId={routeEffective.weaponId} onNavigate={naviguer} />;
       case 'panier':
         return <CartPage onNavigate={naviguer} />;
       case 'armurier':
