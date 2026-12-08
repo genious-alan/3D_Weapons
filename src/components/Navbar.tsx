@@ -74,6 +74,13 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
             Devis
           </LienNav>
 
+          <LienNav
+            actif={route.page === 'aide'}
+            onClick={() => onNavigate({ page: 'aide', tab: 'faq' })}
+          >
+            Aide &amp; Contact
+          </LienNav>
+
           {estArmurier && (
             <LienNav
               actif={route.page === 'armurier'}

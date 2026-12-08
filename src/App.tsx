@@ -6,6 +6,7 @@ import { useApp } from './context/useApp';
 import { ArmorerPage } from './pages/ArmorerPage';
 import { CartAndQuotePage } from './pages/CartAndQuotePage';
 import { CatalogPage } from './pages/CatalogPage';
+import { HelpAndLegalPage } from './pages/HelpAndLegalPage';
 import { WeaponDetailPage } from './pages/WeaponDetailPage';
 import type { Navigate, Route } from './types/navigation';
 
@@ -36,6 +37,8 @@ function App() {
         return <CartAndQuotePage onNavigate={naviguer} />;
       case 'armurier':
         return <ArmorerPage onNavigate={naviguer} />;
+      case 'aide':
+        return <HelpAndLegalPage activeTab={routeEffective.tab ?? 'faq'} onNavigate={naviguer} />;
     }
   };
 
@@ -44,7 +47,7 @@ function App() {
       <Navbar route={routeEffective} onNavigate={naviguer} />
       <ToastContainer />
       <main className="flex-1">{renduPage()}</main>
-      <Footer />
+      <Footer onNavigate={naviguer} />
     </div>
   );
 }
