@@ -1,14 +1,17 @@
-import { useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Bounds, OrbitControls } from '@react-three/drei';
 import { Layers, RotateCw } from 'lucide-react';
 import type * as THREE from 'three';
 import type { Weapon } from '../types/domain';
+import { GlbWeapon } from './viewer/GlbWeapon';
+import { ModelErrorBoundary } from './viewer/ModelErrorBoundary';
 import { ProceduralWeapon } from './viewer/ProceduralWeapon';
 import { useExplodeAnimation } from './viewer/useExplodeAnimation';
 
 /* ---------------------------------------------------------------
-   Aperçu 3D interactif léger pour la section Hero du Catalogue.
+   Aperçu 3D interactif pour la section Hero du Catalogue.
+   Affiche le fichier .glb réel s'il existe, sinon la géométrie 3D.
    --------------------------------------------------------------- */
 
 interface SceneHeroProps {
@@ -26,10 +29,20 @@ function SceneHero({ weapon, eclate }: SceneHeroProps) {
     meshSurvole: null,
   });
 
+  const secours = <ProceduralWeapon weapon={weapon} />;
+
   return (
     <Bounds fit clip observe margin={1.35}>
       <group ref={racine}>
-        <ProceduralWeapon weapon={weapon} />
+        {weapon.modelUrl ? (
+          <ModelErrorBoundary key={weapon.modelUrl} fallback={secours}>
+            <Suspense fallback={null}>
+              <GlbWeapon url={weapon.modelUrl} />
+            </Suspense>
+          </ModelErrorBoundary>
+        ) : (
+          secours
+        )}
       </group>
     </Bounds>
   );
@@ -41,7 +54,7 @@ interface HeroPreview3DProps {
 }
 
 export function HeroPreview3D({ weapon, onInspecter }: HeroPreview3DProps) {
-  const [eclate, setEclate] = useState(true);
+  const [eclate, setEclate] = useState(false);
 
   if (!weapon) return null;
 
@@ -50,7 +63,9 @@ export function HeroPreview3D({ weapon, onInspecter }: HeroPreview3DProps) {
       {/* Badge technique haut gauche */}
       <div className="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-2 rounded-full border border-border-subtle bg-paper/90 px-3 py-1 text-[11px] font-medium text-ink/80 dark:border-[#27272A] dark:bg-[#09090B]/90">
         <span className="size-2 rounded-full bg-accent" aria-hidden />
-        <span>Vue 3D interactive · {weapon.reference}</span>
+        <span>
+          Vue 3D interactive · {weapon.nom} ({weapon.reference})
+        </span>
       </div>
 
       {/* Contrôle éclatement rapide */}
@@ -65,8 +80,8 @@ export function HeroPreview3D({ weapon, onInspecter }: HeroPreview3DProps) {
         </button>
       </div>
 
-      <Canvas dpr={[1, 2]} camera={{ position: [3.4, 1.4, 4.0], fov: 36 }}>
-        <ambientLight intensity={0.85} />
+      <Canvas key={weapon.id} dpr={[1, 2]} camera={{ position: [3.4, 1.4, 4.0], fov: 36 }}>
+        <ambientLight intensity={0.9} />
         <directionalLight position={[6, 8, 5]} intensity={1.7} />
         <directionalLight position={[-5, 3, -4]} intensity={0.6} />
 

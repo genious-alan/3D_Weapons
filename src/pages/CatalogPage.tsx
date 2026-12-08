@@ -43,7 +43,11 @@ export function CatalogPage({ onNavigate }: CatalogPageProps) {
   const sectionGammes = useRef<HTMLElement>(null);
 
   const armeHero = useMemo(
-    () => weapons.find((w) => w.reference === 'FA-556') ?? weapons[0],
+    () =>
+      weapons.find((w) => `${w.nom} ${w.reference}`.toLowerCase().includes('flare')) ??
+      weapons.find((w) => Boolean(w.modelUrl)) ??
+      weapons.find((w) => w.reference === 'FA-556') ??
+      weapons[0],
     [weapons],
   );
 
