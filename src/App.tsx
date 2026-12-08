@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Navbar } from './components/Navbar';
 import { useApp } from './context/useApp';
 import { ArmorerPage } from './pages/ArmorerPage';
-import { CartPage } from './pages/CartPage';
+import { CartAndQuotePage } from './pages/CartAndQuotePage';
 import { CatalogPage } from './pages/CatalogPage';
 import { WeaponDetailPage } from './pages/WeaponDetailPage';
 import type { Navigate, Route } from './types/navigation';
@@ -31,7 +31,7 @@ function App() {
       case 'produit':
         return <WeaponDetailPage weaponId={routeEffective.weaponId} onNavigate={naviguer} />;
       case 'panier':
-        return <CartPage onNavigate={naviguer} />;
+        return <CartAndQuotePage onNavigate={naviguer} />;
       case 'armurier':
         return <ArmorerPage onNavigate={naviguer} />;
     }
