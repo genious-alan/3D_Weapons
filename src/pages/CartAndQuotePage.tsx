@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
   Download,
+  ExternalLink,
   FileText,
   Minus,
   Plus,
@@ -14,7 +15,7 @@ import {
 import { useApp } from '../context/useApp';
 import type { Quote } from '../types/domain';
 import type { Navigate } from '../types/navigation';
-import { exporterDevisPdf } from '../utils/exportQuotePdf';
+import { exporterDevisPdf, ouvrirDevisPdf } from '../utils/exportQuotePdf';
 import { formaterPrix } from '../utils/format';
 
 /* ---------------------------------------------------------------
@@ -186,6 +187,8 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
   const { utilisateur, panier, devis, modifierQuantite, retirerDuPanier, viderPanier, genererDevis } = useApp();
   const [devisSelectionneId, setDevisSelectionneId] = useState<string | null>(null);
   const [erreurDevis, setErreurDevis] = useState<string | null>(null);
+  const [erreurPdf, setErreurPdf] = useState<string | null>(null);
+  const sectionApercu = useRef<HTMLElement>(null);
 
   const sousTotalFixe = panier
     .filter((item) => !item.surDevis)
@@ -196,7 +199,7 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
   const contientSurDevis = nombreArticlesSurDevis > 0;
 
   const licenceValide = Boolean(utilisateur?.numeroLicence?.trim());
-  const peutGenerer = Boolean(utilisateur && utilisateur.role === 'BUYER' && licenceValide && panier.length > 0);
+  const peutGenerer = Boolean(utilisateur && licenceValide && panier.length > 0);
 
   // Affiche le devis sélectionné, ou le dernier devis généré s'il en existe un.
   const devisActif: Quote | undefined =
@@ -204,12 +207,34 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
 
   const lancerGeneration = () => {
     setErreurDevis(null);
+    setErreurPdf(null);
     const resultat = genererDevis();
     if (!resultat.ok) {
       setErreurDevis(resultat.erreur);
       return;
     }
     setDevisSelectionneId(resultat.devis.id);
+    window.setTimeout(() => {
+      sectionApercu.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
+  const telechargerPdf = (quote: Quote) => {
+    setErreurPdf(null);
+    try {
+      exporterDevisPdf(quote);
+    } catch (e) {
+      setErreurPdf(e instanceof Error ? e.message : 'Erreur lors de la génération du PDF.');
+    }
+  };
+
+  const visualiserPdf = (quote: Quote) => {
+    setErreurPdf(null);
+    try {
+      ouvrirDevisPdf(quote);
+    } catch (e) {
+      setErreurPdf(e instanceof Error ? e.message : 'Impossible d’ouvrir le PDF dans un nouvel onglet.');
+    }
   };
 
   return (
@@ -415,16 +440,15 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
               )}
             </div>
 
-            {utilisateur?.role === 'ARMORER' && (
-              <p className="mt-3 text-xs text-ink/70">
-                La génération de devis est réservée aux acheteurs agréés. Basculez sur le profil{' '}
-                <strong>Acheteur agréé</strong> dans la barre de navigation pour valider ce panier.
-              </p>
-            )}
-
             {utilisateur && !licenceValide && (
               <p className="mt-3 text-xs font-medium text-accent-dark">
                 Un numéro de licence valide est obligatoire pour générer un devis officiel.
+              </p>
+            )}
+
+            {panier.length === 0 && (
+              <p className="mt-3 text-xs text-ink/60">
+                Ajoutez au moins une arme ou une pièce détachée pour générer un devis.
               </p>
             )}
 
@@ -449,7 +473,7 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
 
       {/* Section 2 : Aperçu officiel du devis (zone imprimable) */}
       {devisActif && (
-        <section aria-label="Aperçu du devis officiel" className="mt-12">
+        <section ref={sectionApercu} aria-label="Aperçu du devis officiel" className="mt-12">
           <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-ink pb-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent-dark">
@@ -458,7 +482,7 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
               <h2 className="mt-1 font-serif text-3xl font-bold">Aperçu du devis {devisActif.numeroDevis}</h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               {devis.length > 1 && (
                 <label className="flex items-center gap-2 text-xs">
                   <span className="uppercase tracking-wider text-ink/60">Historique :</span>
@@ -478,11 +502,20 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
 
               <button
                 type="button"
-                onClick={() => exporterDevisPdf(devisActif)}
+                onClick={() => telechargerPdf(devisActif)}
                 className="inline-flex items-center gap-2 bg-accent px-4 py-2.5 text-sm font-semibold text-paper transition-colors hover:bg-accent-dark"
               >
                 <Download className="size-4" aria-hidden />
                 Télécharger PDF
+              </button>
+
+              <button
+                type="button"
+                onClick={() => visualiserPdf(devisActif)}
+                className="inline-flex items-center gap-2 border border-ink bg-paper px-4 py-2.5 text-sm font-medium transition-colors hover:bg-ink hover:text-paper"
+              >
+                <ExternalLink className="size-4" aria-hidden />
+                Ouvrir le PDF
               </button>
 
               <button
@@ -495,6 +528,12 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
               </button>
             </div>
           </div>
+
+          {erreurPdf && (
+            <p role="alert" className="no-print mb-4 border border-accent bg-accent/10 px-4 py-2 text-xs font-medium text-accent-dark">
+              {erreurPdf}
+            </p>
+          )}
 
           <ApercuDevis devis={devisActif} />
         </section>

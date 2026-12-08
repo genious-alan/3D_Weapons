@@ -230,10 +230,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const genererDevis = useCallback((): QuoteResult => {
     if (!utilisateur) return { ok: false, erreur: 'Connectez-vous pour générer un devis.' };
-    if (utilisateur.role !== 'BUYER') {
-      return { ok: false, erreur: 'La génération de devis est réservée aux acheteurs agréés.' };
-    }
-    if (!utilisateur.numeroLicence) {
+    if (!utilisateur.numeroLicence?.trim()) {
       return { ok: false, erreur: 'Un numéro de licence valide est requis pour valider un devis.' };
     }
     if (etat.panier.length === 0) return { ok: false, erreur: 'Le panier est vide.' };

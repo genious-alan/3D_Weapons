@@ -34,8 +34,8 @@ function formaterDatePdf(iso: string, joursAjoutes = 0): string {
   return nettoyerTextePdf(formateurDate.format(date));
 }
 
-/** Exporte et télécharge le devis officiel au format PDF (DEV-AAAA-XXX.pdf). */
-export function exporterDevisPdf(devis: Quote): void {
+/** Génère le document PDF A4 et retourne son Blob binaire. */
+export function creerBlobDevisPdf(devis: Quote): Blob {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   let y = 18;
 
@@ -282,5 +282,27 @@ export function exporterDevisPdf(devis: Quote): void {
   doc.setDrawColor(10, 10, 10);
   doc.line(LARGEUR_PAGE - MARGE_X - 52, y + 20, LARGEUR_PAGE - MARGE_X, y + 20);
 
-  doc.save(`${devis.numeroDevis}.pdf`);
+  return doc.output('blob');
+}
+
+/** Télécharge le devis au format PDF (DEV-AAAA-XXX.pdf) via un Blob navigateur. */
+export function exporterDevisPdf(devis: Quote): void {
+  const blob = creerBlobDevisPdf(devis);
+  const url = URL.createObjectURL(blob);
+  const lien = document.createElement('a');
+  lien.href = url;
+  lien.download = `${devis.numeroDevis}.pdf`;
+  lien.style.display = 'none';
+  document.body.appendChild(lien);
+  lien.click();
+  document.body.removeChild(lien);
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Ouvre le PDF généré dans un nouvel onglet pour visualisation / enregistrement. */
+export function ouvrirDevisPdf(devis: Quote): void {
+  const blob = creerBlobDevisPdf(devis);
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank', 'noopener,noreferrer');
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
