@@ -89,7 +89,7 @@ function parserNombre(valeur: string, defaut = 0): number {
 }
 
 export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
-  const { weapons, ajouterArme, modifierArme, supprimerArme } = useApp();
+  const { weapons, ajouterArme, modifierArme, supprimerArme, televerserModele } = useApp();
 
   /* ---------------- État du formulaire ---------------- */
   const [armeEnEditionId, setArmeEnEditionId] = useState<string | null>(null);
@@ -101,8 +101,10 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
   const [description, setDescription] = useState('');
 
   const [nomFichierGlb, setNomFichierGlb] = useState<string | null>(null);
+  const [fichierGlbEnAttente, setFichierGlbEnAttente] = useState<File | null>(null);
   const [modelUrl, setModelUrl] = useState<string | undefined>(undefined);
   const [analyseEnCours, setAnalyseEnCours] = useState(false);
+  const [enregistrementEnCours, setEnregistrementEnCours] = useState(false);
   const [erreurGlb, setErreurGlb] = useState<string | null>(null);
 
   const [lignesPieces, setLignesPieces] = useState<LignePieceForm[]>([creerLignePiece('canon', 2)]);
@@ -123,6 +125,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
     setDescription('');
     setModelUrl(undefined);
     setNomFichierGlb(null);
+    setFichierGlbEnAttente(null);
     setErreurGlb(null);
     setErreurFormulaire(null);
     setLignesPieces([creerLignePiece('canon', 2)]);
@@ -140,6 +143,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
     setDescription(weapon.description);
     setModelUrl(weapon.modelUrl);
     setNomFichierGlb(weapon.modelUrl ? 'Modèle .glb existant' : null);
+    setFichierGlbEnAttente(null);
     setErreurGlb(null);
     setErreurFormulaire(null);
     setSuccesFormulaire(null);
@@ -171,7 +175,8 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
 
     try {
       const maillages = await extraireMaillagesGlb(urlLocale);
-      setModelUrl(urlLocale);
+      URL.revokeObjectURL(urlLocale);
+      setFichierGlbEnAttente(fichier);
       setNomFichierGlb(fichier.name);
 
       if (maillages.length > 0) {
@@ -198,6 +203,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
   const retirerFichierGlb = () => {
     setModelUrl(undefined);
     setNomFichierGlb(null);
+    setFichierGlbEnAttente(null);
     setErreurGlb(null);
     if (inputFichierRef.current) inputFichierRef.current.value = '';
   };
@@ -228,7 +234,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
   };
 
   /* ---------------- Enregistrement dans le store ---------------- */
-  const soumettreArme = (evenement: FormEvent<HTMLFormElement>) => {
+  const soumettreArme = async (evenement: FormEvent<HTMLFormElement>) => {
     evenement.preventDefault();
     setErreurFormulaire(null);
     setSuccesFormulaire(null);
@@ -275,43 +281,60 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
       });
     }
 
-    const donneesArme = {
-      reference: refPropre,
-      nom: nomPropre,
-      categorie,
-      statut,
-      prixBase: prixNumerique,
-      description: descPropre,
-      modelUrl,
-      pieces: piecesValidees,
-    };
+    setEnregistrementEnCours(true);
+    try {
+      let urlFinale = modelUrl;
+      if (fichierGlbEnAttente) {
+        const upload = await televerserModele(fichierGlbEnAttente, refPropre);
+        if (!upload.ok) {
+          setErreurFormulaire(upload.erreur);
+          return;
+        }
+        urlFinale = upload.url;
+      }
 
-    const resultat = armeEnEditionId
-      ? modifierArme(armeEnEditionId, donneesArme)
-      : ajouterArme(donneesArme);
+      const donneesArme = {
+        reference: refPropre,
+        nom: nomPropre,
+        categorie,
+        statut,
+        prixBase: prixNumerique,
+        description: descPropre,
+        modelUrl: urlFinale,
+        pieces: piecesValidees,
+      };
 
-    if (!resultat.ok) {
-      setErreurFormulaire(resultat.erreur);
-      return;
+      const resultat = armeEnEditionId
+        ? await modifierArme(armeEnEditionId, donneesArme)
+        : await ajouterArme(donneesArme);
+
+      if (!resultat.ok) {
+        setErreurFormulaire(resultat.erreur);
+        return;
+      }
+
+      const messageConfirmation = armeEnEditionId
+        ? `Modifications enregistrées pour « ${nomPropre} » (${refPropre}).`
+        : `Arme « ${nomPropre} » (${refPropre}) ajoutée au catalogue.`;
+
+      reinitialiserFormulaire();
+      setSuccesFormulaire(messageConfirmation);
+    } finally {
+      setEnregistrementEnCours(false);
     }
-
-    const messageConfirmation = armeEnEditionId
-      ? `Modifications enregistrées pour « ${nomPropre} » (${refPropre}).`
-      : `Arme « ${nomPropre} » (${refPropre}) ajoutée au catalogue.`;
-
-    reinitialiserFormulaire();
-    setSuccesFormulaire(messageConfirmation);
   };
 
   /* ---------------- Actions catalogue existant ---------------- */
-  const basculerStatutArme = (weaponId: string, statutActuel: WeaponStatus) => {
+  const basculerStatutArme = async (weaponId: string, statutActuel: WeaponStatus) => {
     const nouveauStatut: WeaponStatus = statutActuel === 'Disponible' ? 'Sur devis' : 'Disponible';
-    modifierArme(weaponId, { statut: nouveauStatut });
+    const resultat = await modifierArme(weaponId, { statut: nouveauStatut });
+    if (!resultat.ok) setErreurFormulaire(resultat.erreur);
   };
 
-  const confirmerSuppression = (weaponId: string) => {
+  const confirmerSuppression = async (weaponId: string) => {
     if (armeEnEditionId === weaponId) reinitialiserFormulaire();
-    supprimerArme(weaponId);
+    const resultat = await supprimerArme(weaponId);
+    if (!resultat.ok) setErreurFormulaire(resultat.erreur);
     setIdConfirmationSuppression(null);
   };
 
@@ -675,7 +698,7 @@ export function ArmorerPage({ onNavigate }: ArmorerPageProps) {
               )}
               <button
                 type="submit"
-                disabled={analyseEnCours}
+                disabled={analyseEnCours || enregistrementEnCours}
                 className="inline-flex items-center gap-2 bg-accent px-6 py-2.5 text-sm font-semibold text-paper transition-colors hover:bg-accent-dark disabled:opacity-40"
               >
                 {armeEnEditionId

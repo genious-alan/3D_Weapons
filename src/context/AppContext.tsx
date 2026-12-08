@@ -1,61 +1,49 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { mockWeapons } from '../data/mockWeapons';
 import { ACHETEUR_TEST, ARMURIER_TEST } from '../data/mockUsers';
-import type { CartItem, Quote, UserRole, Weapon, WeaponPart } from '../types/domain';
+import { supabase } from '../lib/supabase';
+import {
+  getCurrentUser,
+  getProfile,
+  signIn,
+  signOut,
+  signUp,
+  type SignUpParams,
+} from '../services/authService';
+import { createQuote, fetchQuotes } from '../services/quotesService';
+import {
+  createWeapon,
+  deleteWeapon,
+  fetchWeapons,
+  updateWeapon,
+  uploadWeaponModel,
+} from '../services/weaponsService';
+import type { CartItem, Quote, User, UserRole, Weapon, WeaponPart } from '../types/domain';
 import {
   AppContext,
   type ActionResult,
   type AppContextValue,
-  type AppState,
   type NewWeapon,
   type QuoteResult,
+  type UploadResult,
   type WeaponUpdate,
 } from './useApp';
 
 /* ---------------------------------------------------------------
-   Store global persisté dans le localStorage.
+   Store global connecté à Supabase (Auth + PostgreSQL + Storage).
+   Seul le panier reste persisté localement dans localStorage.
    --------------------------------------------------------------- */
 
-const CLE_STOCKAGE = '3d-weapons:etat:v1';
+const CLE_PANIER = '3d-weapons:panier:v1';
 
-/** État par défaut : profil Acheteur agréé et catalogue de démonstration. */
-function etatInitial(): AppState {
-  return {
-    utilisateur: ACHETEUR_TEST,
-    weapons: mockWeapons,
-    panier: [],
-    devis: [],
-  };
-}
-
-/** Lecture de l'état sauvegardé, avec retour à l'état initial si corrompu. */
-function chargerEtat(): AppState {
+function chargerPanier(): CartItem[] {
   try {
-    const brut = localStorage.getItem(CLE_STOCKAGE);
-    if (!brut) return etatInitial();
+    const brut = localStorage.getItem(CLE_PANIER);
+    if (!brut) return [];
     const donnees: unknown = JSON.parse(brut);
-    if (
-      typeof donnees === 'object' &&
-      donnees !== null &&
-      'weapons' in donnees &&
-      'panier' in donnees &&
-      'devis' in donnees &&
-      'utilisateur' in donnees &&
-      Array.isArray(donnees.weapons) &&
-      Array.isArray(donnees.panier) &&
-      Array.isArray(donnees.devis)
-    ) {
-      return donnees as AppState;
-    }
+    return Array.isArray(donnees) ? (donnees as CartItem[]) : [];
   } catch {
-    // Données illisibles : on repart de l'état initial.
+    return [];
   }
-  return etatInitial();
-}
-
-/** Génère un identifiant unique. */
-function nouvelId(prefixe: string): string {
-  return `${prefixe}-${crypto.randomUUID()}`;
 }
 
 /** Calcule le prochain numéro de devis au format DEV-AAAA-XXX. */
@@ -78,89 +66,209 @@ function fusionnerLigne(panier: CartItem[], ligne: CartItem): CartItem[] {
   );
 }
 
-const REFUS_ARMURIER: ActionResult = {
+function messageErreur(err: unknown, defaut: string): string {
+  return err instanceof Error ? err.message : defaut;
+}
+
+const REFUS_ARMURIER = {
   ok: false,
   erreur: 'Action réservée aux armuriers habilités.',
-};
+} as const;
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [etat, setEtat] = useState<AppState>(chargerEtat);
+  const [utilisateur, setUtilisateur] = useState<User | null>(null);
+  const [weapons, setWeapons] = useState<Weapon[]>([]);
+  const [panier, setPanier] = useState<CartItem[]>(chargerPanier);
+  const [devis, setDevis] = useState<Quote[]>([]);
+  const [chargement, setChargement] = useState(true);
+  const [erreurGlobale, setErreurGlobale] = useState<string | null>(null);
 
-  // Persistance automatique à chaque modification.
+  // Persistance locale du panier uniquement.
   useEffect(() => {
-    localStorage.setItem(CLE_STOCKAGE, JSON.stringify(etat));
-  }, [etat]);
+    localStorage.setItem(CLE_PANIER, JSON.stringify(panier));
+  }, [panier]);
 
-  const { utilisateur } = etat;
-  const estArmurierHabilite = utilisateur?.role === 'ARMORER' && Boolean(utilisateur.numeroLicence);
+  const rafraichirCatalogue = useCallback(async () => {
+    const liste = await fetchWeapons();
+    setWeapons(liste);
+  }, []);
 
-  /* ---------------- Utilisateur ---------------- */
+  // Chargement initial (session Auth + catalogue PostgreSQL) et écoute temps réel de l'Auth.
+  useEffect(() => {
+    let actif = true;
+
+    async function initialiser() {
+      setChargement(true);
+      setErreurGlobale(null);
+      try {
+        const [user, catalogue] = await Promise.all([getCurrentUser(), fetchWeapons()]);
+        if (!actif) return;
+        setUtilisateur(user);
+        setWeapons(catalogue);
+        if (user) {
+          const listeDevis = await fetchQuotes();
+          if (actif) setDevis(listeDevis);
+        }
+      } catch (err) {
+        if (actif) setErreurGlobale(messageErreur(err, 'Erreur de connexion à Supabase.'));
+      } finally {
+        if (actif) setChargement(false);
+      }
+    }
+
+    void initialiser();
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user) {
+        setUtilisateur(null);
+        setDevis([]);
+        return;
+      }
+      void (async () => {
+        try {
+          const profil = await getProfile(session.user.id);
+          if (!actif) return;
+          setUtilisateur(profil);
+          if (profil) {
+            const listeDevis = await fetchQuotes();
+            if (actif) setDevis(listeDevis);
+          }
+        } catch {
+          // Silencieux : le profil peut encore être en cours de création.
+        }
+      })();
+    });
+
+    return () => {
+      actif = false;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  const estArmurierHabilite =
+    utilisateur?.role === 'ARMORER' && Boolean(utilisateur.numeroLicence?.trim());
+
+  /* ---------------- Authentification ---------------- */
+
+  const connecter = useCallback(async (email: string, password: string): Promise<ActionResult> => {
+    try {
+      const profil = await signIn(email, password);
+      setUtilisateur(profil);
+      const listeDevis = await fetchQuotes();
+      setDevis(listeDevis);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, erreur: messageErreur(err, 'Échec de la connexion.') };
+    }
+  }, []);
+
+  const inscrire = useCallback(async (params: SignUpParams): Promise<ActionResult> => {
+    try {
+      const resultat = await signUp(params);
+      if (resultat.emailConfirmationRequired) {
+        return {
+          ok: true,
+          info: 'Compte créé. Vérifiez votre boîte mail pour confirmer votre adresse avant de vous connecter.',
+        };
+      }
+      setUtilisateur(resultat.user);
+      if (resultat.user) {
+        const listeDevis = await fetchQuotes();
+        setDevis(listeDevis);
+      }
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, erreur: messageErreur(err, "Échec de l'inscription.") };
+    }
+  }, []);
+
+  const deconnecter = useCallback(async () => {
+    await signOut();
+    setUtilisateur(null);
+    setDevis([]);
+  }, []);
+
+  /* ---------------- Compatibilité transitoire (Étape D) ---------------- */
 
   const connecterProfilTest = useCallback((role: UserRole) => {
-    setEtat((e) => ({ ...e, utilisateur: role === 'ARMORER' ? ARMURIER_TEST : ACHETEUR_TEST }));
+    setUtilisateur(role === 'ARMORER' ? ARMURIER_TEST : ACHETEUR_TEST);
   }, []);
 
   const basculerProfil = useCallback(() => {
-    setEtat((e) => ({
-      ...e,
-      utilisateur: e.utilisateur?.role === 'BUYER' ? ARMURIER_TEST : ACHETEUR_TEST,
-    }));
+    setUtilisateur((u) => (u?.role === 'BUYER' ? ARMURIER_TEST : ACHETEUR_TEST));
   }, []);
 
-  const deconnecter = useCallback(() => {
-    setEtat((e) => ({ ...e, utilisateur: null }));
-  }, []);
-
-  /* ---------------- Catalogue ---------------- */
+  /* ---------------- Catalogue (PostgreSQL + Storage) ---------------- */
 
   const ajouterArme = useCallback(
-    (arme: NewWeapon): ActionResult => {
+    async (arme: NewWeapon): Promise<ActionResult> => {
       if (!estArmurierHabilite) return REFUS_ARMURIER;
-      if (etat.weapons.some((w) => w.reference === arme.reference)) {
+      if (weapons.some((w) => w.reference === arme.reference)) {
         return { ok: false, erreur: `La référence « ${arme.reference} » existe déjà.` };
       }
-      setEtat((e) => ({ ...e, weapons: [...e.weapons, { ...arme, id: nouvelId('wpn') }] }));
-      return { ok: true };
+      try {
+        const creee = await createWeapon(arme);
+        setWeapons((prev) => [...prev, creee]);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, erreur: messageErreur(err, "Impossible d'ajouter l'arme.") };
+      }
     },
-    [estArmurierHabilite, etat.weapons],
+    [estArmurierHabilite, weapons],
   );
 
   const modifierArme = useCallback(
-    (id: string, modifications: WeaponUpdate): ActionResult => {
+    async (id: string, modifications: WeaponUpdate): Promise<ActionResult> => {
       if (!estArmurierHabilite) return REFUS_ARMURIER;
-      if (!etat.weapons.some((w) => w.id === id)) {
+      if (!weapons.some((w) => w.id === id)) {
         return { ok: false, erreur: 'Arme introuvable.' };
       }
       if (
         modifications.reference !== undefined &&
-        etat.weapons.some((w) => w.id !== id && w.reference === modifications.reference)
+        weapons.some((w) => w.id !== id && w.reference === modifications.reference)
       ) {
         return { ok: false, erreur: `La référence « ${modifications.reference} » existe déjà.` };
       }
-      setEtat((e) => ({
-        ...e,
-        weapons: e.weapons.map((w) => (w.id === id ? { ...w, ...modifications, id } : w)),
-      }));
-      return { ok: true };
+      try {
+        const maj = await updateWeapon(id, modifications);
+        setWeapons((prev) => prev.map((w) => (w.id === id ? maj : w)));
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, erreur: messageErreur(err, "Impossible de modifier l'arme.") };
+      }
     },
-    [estArmurierHabilite, etat.weapons],
+    [estArmurierHabilite, weapons],
   );
 
   const supprimerArme = useCallback(
-    (id: string): ActionResult => {
+    async (id: string): Promise<ActionResult> => {
       if (!estArmurierHabilite) return REFUS_ARMURIER;
-      if (!etat.weapons.some((w) => w.id === id)) {
+      if (!weapons.some((w) => w.id === id)) {
         return { ok: false, erreur: 'Arme introuvable.' };
       }
-      // Les lignes de panier liées à l'arme supprimée sont retirées.
-      setEtat((e) => ({
-        ...e,
-        weapons: e.weapons.filter((w) => w.id !== id),
-        panier: e.panier.filter((item) => item.weaponId !== id),
-      }));
-      return { ok: true };
+      try {
+        await deleteWeapon(id);
+        setWeapons((prev) => prev.filter((w) => w.id !== id));
+        setPanier((prev) => prev.filter((item) => item.weaponId !== id));
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, erreur: messageErreur(err, "Impossible de supprimer l'arme.") };
+      }
     },
-    [estArmurierHabilite, etat.weapons],
+    [estArmurierHabilite, weapons],
+  );
+
+  const televerserModele = useCallback(
+    async (file: File, reference: string): Promise<UploadResult> => {
+      if (!estArmurierHabilite) return REFUS_ARMURIER;
+      try {
+        const url = await uploadWeaponModel(file, reference || 'weapon');
+        return { ok: true, url };
+      } catch (err) {
+        return { ok: false, erreur: messageErreur(err, "Échec de l'upload du fichier .glb.") };
+      }
+    },
+    [estArmurierHabilite],
   );
 
   /* ---------------- Panier ---------------- */
@@ -178,7 +286,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         prixUnitaire: weapon.prixBase,
         surDevis: weapon.statut === 'Sur devis',
       };
-      setEtat((e) => ({ ...e, panier: fusionnerLigne(e.panier, ligne) }));
+      setPanier((prev) => fusionnerLigne(prev, ligne));
       return { ok: true };
     },
     [utilisateur],
@@ -188,7 +296,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (weapon: Weapon, piece: WeaponPart, quantite = 1): ActionResult => {
       if (!utilisateur) return { ok: false, erreur: 'Connectez-vous pour ajouter au panier.' };
       if (!piece.remplacable) {
-        return { ok: false, erreur: `« ${piece.nomPiece} » est une pièce fixe, non vendue séparément.` };
+        return {
+          ok: false,
+          erreur: `« ${piece.nomPiece} » est une pièce fixe, non vendue séparément.`,
+        };
       }
       if (quantite < 1) return { ok: false, erreur: 'La quantité doit être au moins 1.' };
       const ligne: CartItem = {
@@ -199,73 +310,87 @@ export function AppProvider({ children }: { children: ReactNode }) {
         reference: `${weapon.reference}/${piece.meshName}`,
         quantite,
         prixUnitaire: piece.prixUnitaire,
-        // Les pièces d'une arme « Sur devis » suivent le même régime commercial.
         surDevis: weapon.statut === 'Sur devis',
       };
-      setEtat((e) => ({ ...e, panier: fusionnerLigne(e.panier, ligne) }));
+      setPanier((prev) => fusionnerLigne(prev, ligne));
       return { ok: true };
     },
     [utilisateur],
   );
 
   const modifierQuantite = useCallback((itemId: string, quantite: number) => {
-    setEtat((e) => ({
-      ...e,
-      panier:
-        quantite < 1
-          ? e.panier.filter((item) => item.id !== itemId)
-          : e.panier.map((item) => (item.id === itemId ? { ...item, quantite } : item)),
-    }));
+    setPanier((prev) =>
+      quantite < 1
+        ? prev.filter((item) => item.id !== itemId)
+        : prev.map((item) => (item.id === itemId ? { ...item, quantite } : item)),
+    );
   }, []);
 
   const retirerDuPanier = useCallback((itemId: string) => {
-    setEtat((e) => ({ ...e, panier: e.panier.filter((item) => item.id !== itemId) }));
+    setPanier((prev) => prev.filter((item) => item.id !== itemId));
   }, []);
 
   const viderPanier = useCallback(() => {
-    setEtat((e) => ({ ...e, panier: [] }));
+    setPanier([]);
   }, []);
 
-  /* ---------------- Devis ---------------- */
+  /* ---------------- Devis (PostgreSQL) ---------------- */
 
-  const genererDevis = useCallback((): QuoteResult => {
+  const genererDevis = useCallback(async (): Promise<QuoteResult> => {
     if (!utilisateur) return { ok: false, erreur: 'Connectez-vous pour générer un devis.' };
     if (!utilisateur.numeroLicence?.trim()) {
-      return { ok: false, erreur: 'Un numéro de licence valide est requis pour valider un devis.' };
+      return {
+        ok: false,
+        erreur: 'Un numéro de licence valide est requis pour valider un devis.',
+      };
     }
-    if (etat.panier.length === 0) return { ok: false, erreur: 'Le panier est vide.' };
+    if (panier.length === 0) return { ok: false, erreur: 'Le panier est vide.' };
 
-    const maintenant = new Date();
-    const devis: Quote = {
-      id: nouvelId('qte'),
-      numeroDevis: prochainNumeroDevis(etat.devis, maintenant.getFullYear()),
-      date: maintenant.toISOString(),
-      client: utilisateur,
-      items: etat.panier,
-      totalFixe: etat.panier
-        .filter((item) => !item.surDevis)
-        .reduce((total, item) => total + item.prixUnitaire * item.quantite, 0),
-      contientSurDevis: etat.panier.some((item) => item.surDevis),
-    };
-    setEtat((e) => ({ ...e, devis: [...e.devis, devis], panier: [] }));
-    return { ok: true, devis };
-  }, [utilisateur, etat.panier, etat.devis]);
+    const numeroDevis = prochainNumeroDevis(devis, new Date().getFullYear());
+    const totalFixe = panier
+      .filter((item) => !item.surDevis)
+      .reduce((total, item) => total + item.prixUnitaire * item.quantite, 0);
+    const contientSurDevis = panier.some((item) => item.surDevis);
 
-  /* ---------------- Démonstration ---------------- */
+    try {
+      const nouveauDevis = await createQuote({
+        numeroDevis,
+        client: utilisateur,
+        items: panier,
+        totalFixe,
+        contientSurDevis,
+      });
+      setDevis((prev) => [nouveauDevis, ...prev]);
+      setPanier([]);
+      return { ok: true, devis: nouveauDevis };
+    } catch (err) {
+      return { ok: false, erreur: messageErreur(err, 'Impossible de sauvegarder le devis.') };
+    }
+  }, [utilisateur, panier, devis]);
 
   const reinitialiserDonnees = useCallback(() => {
-    setEtat(etatInitial());
-  }, []);
+    setPanier([]);
+    void rafraichirCatalogue();
+  }, [rafraichirCatalogue]);
 
   const valeur = useMemo<AppContextValue>(
     () => ({
-      ...etat,
+      utilisateur,
+      weapons,
+      panier,
+      devis,
+      chargement,
+      erreurGlobale,
+      connecter,
+      inscrire,
+      deconnecter,
       basculerProfil,
       connecterProfilTest,
-      deconnecter,
+      rafraichirCatalogue,
       ajouterArme,
       modifierArme,
       supprimerArme,
+      televerserModele,
       ajouterArmeAuPanier,
       ajouterPieceAuPanier,
       modifierQuantite,
@@ -275,13 +400,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reinitialiserDonnees,
     }),
     [
-      etat,
+      utilisateur,
+      weapons,
+      panier,
+      devis,
+      chargement,
+      erreurGlobale,
+      connecter,
+      inscrire,
+      deconnecter,
       basculerProfil,
       connecterProfilTest,
-      deconnecter,
+      rafraichirCatalogue,
       ajouterArme,
       modifierArme,
       supprimerArme,
+      televerserModele,
       ajouterArmeAuPanier,
       ajouterPieceAuPanier,
       modifierQuantite,

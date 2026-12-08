@@ -205,10 +205,10 @@ export function CartAndQuotePage({ onNavigate }: CartAndQuotePageProps) {
   const devisActif: Quote | undefined =
     devis.find((d) => d.id === devisSelectionneId) ?? devis[devis.length - 1];
 
-  const lancerGeneration = () => {
+  const lancerGeneration = async () => {
     setErreurDevis(null);
     setErreurPdf(null);
-    const resultat = genererDevis();
+    const resultat = await genererDevis();
     if (!resultat.ok) {
       setErreurDevis(resultat.erreur);
       return;
