@@ -1,7 +1,6 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { PagePlaceholder } from '../components/PagePlaceholder';
-import { WeaponViewer3D } from '../components/WeaponViewer3D';
 import { useApp } from '../context/useApp';
 import type { Weapon } from '../types/domain';
 import type { Navigate } from '../types/navigation';
@@ -15,6 +14,19 @@ import { formaterPrix } from '../utils/format';
 interface ProductPageProps {
   weaponId: string;
   onNavigate: Navigate;
+}
+
+/* Le moteur 3D (Three.js) est chargé à la demande : le catalogue reste léger. */
+const WeaponViewer3D = lazy(() =>
+  import('../components/WeaponViewer3D').then((module) => ({ default: module.WeaponViewer3D })),
+);
+
+function ChargementVisualiseur() {
+  return (
+    <div className="flex h-full items-center justify-center border border-ink bg-[#FAFAFA]">
+      <p className="border border-ink bg-paper px-3 py-1.5 text-xs font-medium">Chargement du moteur 3D…</p>
+    </div>
+  );
 }
 
 function FicheProduit({ weapon, onRetour }: { weapon: Weapon; onRetour: () => void }) {
@@ -51,14 +63,16 @@ function FicheProduit({ weapon, onRetour }: { weapon: Weapon; onRetour: () => vo
       </header>
 
       <div className="h-[560px]">
-        <WeaponViewer3D
-          key={weapon.id}
-          weapon={weapon}
-          currentStep={etape}
-          onStepChange={changerEtape}
-          onSelectPart={(piece) => setPieceSelectionneeId(piece.id)}
-          selectedPartId={pieceSelectionneeId}
-        />
+        <Suspense fallback={<ChargementVisualiseur />}>
+          <WeaponViewer3D
+            key={weapon.id}
+            weapon={weapon}
+            currentStep={etape}
+            onStepChange={changerEtape}
+            onSelectPart={(piece) => setPieceSelectionneeId(piece.id)}
+            selectedPartId={pieceSelectionneeId}
+          />
+        </Suspense>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">

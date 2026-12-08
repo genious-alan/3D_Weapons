@@ -44,7 +44,7 @@ function App() {
       <footer className="border-t border-ink">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-6 py-5 text-xs text-ink/60">
           <span className="font-serif text-sm font-semibold tracking-[0.18em] text-ink">3D WEAPONS</span>
-          <span>Plateforme de démonstration — Groupe 207 · ENSPD</span>
+          <span>Plateforme de démonstration — Groupe 207</span>
         </div>
       </footer>
     </div>

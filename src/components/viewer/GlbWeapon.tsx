@@ -8,9 +8,15 @@ import * as THREE from 'three';
    la surbrillance n'altèrent pas le modèle mis en cache.
    --------------------------------------------------------------- */
 
+/**
+ * Décodeur Draco servi localement depuis public/draco/ (copié depuis
+ * three/examples/jsm/libs/draco/gltf) : la démonstration fonctionne
+ * sans accès Internet, contrairement au décodeur CDN par défaut de drei.
+ */
+const CHEMIN_DRACO = `${import.meta.env.BASE_URL}draco/`;
+
 export function GlbWeapon({ url }: { url: string }) {
-  // `true` active le décodeur Draco fourni par drei.
-  const { scene } = useGLTF(url, true);
+  const { scene } = useGLTF(url, CHEMIN_DRACO);
 
   const copie = useMemo(() => {
     const clone = scene.clone(true);
