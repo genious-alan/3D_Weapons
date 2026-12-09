@@ -104,24 +104,41 @@ async function fetchWeaponById(id: string): Promise<Weapon> {
   return mapWeaponRow(data);
 }
 
+function estErreurColonneVisible(message: string): boolean {
+  const m = message.toLowerCase();
+  return m.includes('visible') && (m.includes('schema cache') || m.includes('column'));
+}
+
 /** Crée une arme et ses pièces associées (réservé aux armuriers habilités via RLS). */
 export async function createWeapon(arme: NewWeapon): Promise<Weapon> {
-  const { data, error } = await supabase
+  const basePayload = {
+    reference: arme.reference,
+    nom: arme.nom,
+    categorie: arme.categorie,
+    statut: arme.statut,
+    prix_base: arme.prixBase,
+    description: arme.description,
+    model_url: arme.modelUrl ?? null,
+  };
+
+  let { data, error } = await supabase
     .from('weapons')
-    .insert({
-      reference: arme.reference,
-      nom: arme.nom,
-      categorie: arme.categorie,
-      statut: arme.statut,
-      prix_base: arme.prixBase,
-      description: arme.description,
-      model_url: arme.modelUrl ?? null,
-      visible: arme.visible ?? true,
-    })
+    .insert({ ...basePayload, visible: arme.visible ?? true })
     .select('id')
     .single<{ id: string }>();
 
-  if (error) throw new Error(error.message);
+  // Repli si la colonne `visible` n'a pas encore été ajoutée dans Supabase.
+  if (error && estErreurColonneVisible(error.message)) {
+    const retry = await supabase
+      .from('weapons')
+      .insert(basePayload)
+      .select('id')
+      .single<{ id: string }>();
+    data = retry.data;
+    error = retry.error;
+  }
+
+  if (error || !data) throw new Error(error?.message ?? "Impossible de créer l'arme.");
 
   if (arme.pieces.length > 0) {
     const { error: partsError } = await supabase
@@ -147,7 +164,20 @@ export async function updateWeapon(id: string, modifications: WeaponUpdate): Pro
   if (modifications.visible !== undefined) payload.visible = modifications.visible;
 
   if (Object.keys(payload).length > 0) {
-    const { error } = await supabase.from('weapons').update(payload).eq('id', id);
+    let { error } = await supabase.from('weapons').update(payload).eq('id', id);
+
+    if (error && estErreurColonneVisible(error.message)) {
+      const { visible: _ignore, ...sansVisible } = payload;
+      void _ignore;
+      if (Object.keys(sansVisible).length === 0) {
+        throw new Error(
+          "Colonne « visible » absente dans Supabase : exécutez la migration SQL puis « notify pgrst, 'reload schema'; ».",
+        );
+      }
+      const retry = await supabase.from('weapons').update(sansVisible).eq('id', id);
+      error = retry.error;
+    }
+
     if (error) throw new Error(error.message);
   }
 
